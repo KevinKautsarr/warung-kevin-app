@@ -273,50 +273,73 @@ class StrukKartu extends StatelessWidget {
             ),
             const SizedBox(height: 6),
 
-            // Uang Diterima
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Uang Diterima:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.teksUtama.withAlpha(180),
+            // Pembayaran tunai menampilkan uang dan kembalian, selain itu metode bayarnya
+            if (transaksi.tunai) ...[
+              // Uang Diterima
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Uang Diterima:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.teksUtama.withAlpha(180),
+                    ),
                   ),
-                ),
-                Text(
-                  formatRupiah(transaksi.uangDiterima),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.teksUtama,
+                  Text(
+                    formatRupiah(transaksi.uangDiterima),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.teksUtama,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
+                ],
+              ),
+              const SizedBox(height: 4),
 
-            // Kembalian
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Kembalian:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.teksUtama.withAlpha(180),
+              // Kembalian
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Kembalian:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.teksUtama.withAlpha(180),
+                    ),
                   ),
-                ),
-                Text(
-                  formatRupiah(transaksi.kembalian),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green,
+                  Text(
+                    formatRupiah(transaksi.kembalian),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ] else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Dibayar lewat:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.teksUtama.withAlpha(180),
+                    ),
+                  ),
+                  Text(
+                    transaksi.metode == 'midtrans' ? 'Midtrans' : 'Transfer Manual',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.teksUtama,
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 16),
 
             // Teks Penutup

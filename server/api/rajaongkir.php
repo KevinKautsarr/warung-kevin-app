@@ -1,4 +1,8 @@
 <?php
+// ID lokasi asal pengiriman: Bandungrejo, Mranggen, Demak
+const ASAL = 66566;
+const KURIR = 'jne:sicepat:jnt';
+
 // Penghubung ke API RajaOngkir (Komerce). API key disimpan di server, bukan di aplikasi
 header("Access-Control-Allow-Origin: *");
 header("Content-Type: application/json");
@@ -44,4 +48,26 @@ function rajaOngkir($alamat, $data = null)
         kirim(502, ['message' => 'RajaOngkir: ' . ($hasil['meta']['message'] ?? "HTTP $status")]);
     }
     return $hasil['data'] ?? [];
+}
+
+// Menghitung ongkir, hasilnya diurutkan dari yang termurah
+function hitungOngkir($tujuan, $berat)
+{
+    $data = rajaOngkir('calculate/domestic-cost', [
+        'origin' => ASAL,
+        'destination' => $tujuan,
+        'weight' => $berat,
+        'courier' => KURIR,
+        'price' => 'lowest',
+    ]);
+    // Layanan kargo truk (JTR dan GOKIL) tidak cocok untuk paket kecil, jadi tidak ditampilkan
+    $layanan = array_values(array_filter($data,
+        fn($d) => $d['cost'] > 0 && !preg_match('/^(JTR|GOKIL)/', $d['service'])));
+    usort($layanan, fn($a, $b) => $a['cost'] <=> $b['cost']);
+    return array_map(fn($d) => [
+        'kurir' => strtoupper($d['code']),
+        'layanan' => $d['service'],
+        'biaya' => $d['cost'],
+        'estimasi' => str_ireplace('day', 'hari', $d['etd'] ?? ''),
+    ], $layanan);
 }

@@ -56,3 +56,8 @@ app.*.map.json
 .env.*
 # API key RajaOngkir
 rajaongkir_key.php
+!.env.example
+
+# Bukti bayar pembeli
+server/bukti/*
+!server/bukti/.htaccess

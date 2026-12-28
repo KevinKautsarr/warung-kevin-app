@@ -59,7 +59,8 @@ function kepala($judul)
 <aside>
     <div class="merek"><img src="logo.png" alt=""> Warung Kevin</div>
     <a href="index.php" class="<?= $judul === 'Dashboard' ? 'aktif' : '' ?>">Dashboard</a>
-    <a href="barang.php" class="<?= $judul === 'Dashboard' ? '' : 'aktif' ?>">Barang</a>
+    <a href="barang.php" class="<?= str_contains($judul, 'Barang') ? 'aktif' : '' ?>">Barang</a>
+    <a href="pesanan.php" class="<?= $judul === 'Pesanan' ? 'aktif' : '' ?>">Pesanan</a>
 </aside>
 <main>
     <header>

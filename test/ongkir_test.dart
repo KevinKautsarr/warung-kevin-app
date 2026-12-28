@@ -22,7 +22,7 @@ Future<void> pilihTujuan(WidgetTester tester) async {
 }
 
 Future<void> bukaPembayaran(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(500, 1800);
+  tester.view.physicalSize = const Size(500, 2200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
@@ -46,6 +46,8 @@ void main() {
     await bukaPembayaran(tester);
 
     // Tanpa ongkir belum bisa membayar walau uangnya cukup
+    await tester.tap(find.text('Tunai'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Rp 100.000'));
     await tester.pump();
     expect(tombolBayarAktif(tester), isFalse);

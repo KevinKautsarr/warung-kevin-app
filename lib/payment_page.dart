@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_colors.dart';
 import 'ongkir_api.dart';
+import 'pesanan_api.dart';
 import 'pilih_ongkir.dart';
 import 'product.dart';
 import 'riwayat.dart';
+import 'server.dart';
+import 'status_pesanan_page.dart';
 import 'struk_kartu.dart';
 
 // Halaman pembayaran dengan ringkasan pesanan, tombol cepat nominal, dan dialog sukses
@@ -32,6 +36,9 @@ class _PaymentPageState extends State<PaymentPage> {
 
   Tujuan? _tujuan;
   Ongkir? _ongkir;
+  MetodeBayar _metode = MetodeBayar.midtrans;
+
+  bool get _tunai => _metode == MetodeBayar.tunai;
 
   int get _berat =>
       widget.pesanan.fold<int>(0, (jumlah, i) => jumlah + i.jumlah) * _beratPerItem;
@@ -66,6 +73,51 @@ class _PaymentPageState extends State<PaymentPage> {
       // Total berubah, jadi nominal uang perlu diisi ulang
       _bayarController.clear();
     });
+  }
+
+  // Mengirim pesanan ke server lalu membuka halaman status untuk membayar
+  Future<void> _buatPesanan() async {
+    if (_sudahDisimpan) return;
+    setState(() => _sudahDisimpan = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pesanan = await PesananApi.buat(
+        items: widget.pesanan,
+        tujuan: _tujuan!,
+        ongkir: _ongkir!,
+        pembeli: prefs.getString('nama') ?? '',
+        metode: _metode,
+      );
+      final transaksi = Transaksi(
+        id: pesanan.orderId,
+        waktu: DateTime.now(),
+        items: widget.pesanan,
+        total: pesanan.total,
+        ongkir: pesanan.ongkir,
+        kurir: _ongkir!.nama,
+        tujuan: _tujuan!.label,
+        uangDiterima: 0,
+        kembalian: 0,
+        metode: _metode.kode,
+        status: 'menunggu',
+        linkBayar: pesanan.link,
+      );
+      // Disimpan sekarang agar pembayaran bisa dilanjutkan dari Riwayat Pesanan
+      await RiwayatStorage.simpan(transaksi);
+      if (!mounted) return;
+      // Nilai true membuat dashboard mengosongkan keranjang
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => StatusPesananPage(transaksi: transaksi)),
+        result: true,
+      );
+    } on ServerGagal catch (e) {
+      if (!mounted) return;
+      setState(() => _sudahDisimpan = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.pesan)));
+    }
   }
 
   // Memproses pembayaran: bangun Transaksi, simpan ke riwayat SATU KALI saja, lalu tampilkan dialog sukses
@@ -221,8 +273,8 @@ class _PaymentPageState extends State<PaymentPage> {
     );
 
     // Ongkir harus dipilih dulu sebelum bisa membayar
-    final bool cukupUang =
-        _ongkir != null && _totalBayar > 0 && _kembalian >= 0;
+    final bool bisaBayar =
+        _ongkir != null && _totalBayar > 0 && (!_tunai || _kembalian >= 0);
 
     // Daftar menu yang dipesan untuk ditampilkan di ringkasan
     final itemDipesan = widget.pesanan;
@@ -354,98 +406,125 @@ class _PaymentPageState extends State<PaymentPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    const Text('Jumlah Pembayaran', style: textJudul, textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _bayarController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      onChanged: (_) {
-                        // Memperbarui tampilan secara otomatis saat nominal diketik
-                        setState(() {});
-                      },
-                      decoration: const InputDecoration(
-                        hintText: 'Masukkan nominal uang',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.money, color: AppColors.sekunder),
+                    // Pilihan cara membayar
+                    const Text('Metode Pembayaran', style: textJudul, textAlign: TextAlign.center),
+                    RadioGroup<MetodeBayar>(
+                      groupValue: _metode,
+                      onChanged: (metode) => setState(() => _metode = metode!),
+                      child: Column(
+                        children: [
+                          for (final metode in MetodeBayar.values)
+                            RadioListTile<MetodeBayar>(
+                              value: metode,
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              activeColor: AppColors.utama,
+                              title: Text(
+                                metode.nama,
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              subtitle: Text(metode.keterangan),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
 
-                    // Tombol cepat nominal: Uang Pas, 50.000, 100.000
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        ActionChip(
-                          avatar: (_jumlahBayar == _totalBayar && _totalBayar > 0)
-                              ? const Icon(Icons.check, size: 16, color: AppColors.sekunder)
-                              : null,
-                          label: const Text('Uang Pas'),
-                          backgroundColor: AppColors.latar,
-                          labelStyle: const TextStyle(
-                            color: AppColors.sekunder,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _bayarController.text = _totalBayar.toString();
-                            });
-                          },
+                    // Nominal uang dan kembalian hanya untuk pembayaran tunai
+                    if (_tunai) ...[
+                      const Text('Jumlah Pembayaran', style: textJudul, textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _bayarController,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        onChanged: (_) {
+                          // Memperbarui tampilan secara otomatis saat nominal diketik
+                          setState(() {});
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Masukkan nominal uang',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.money, color: AppColors.sekunder),
                         ),
-                        ActionChip(
-                          label: const Text('Rp 50.000'),
-                          backgroundColor: AppColors.latar,
-                          labelStyle: const TextStyle(
-                            color: AppColors.sekunder,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _bayarController.text = '50000';
-                            });
-                          },
-                        ),
-                        ActionChip(
-                          label: const Text('Rp 100.000'),
-                          backgroundColor: AppColors.latar,
-                          labelStyle: const TextStyle(
-                            color: AppColors.sekunder,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _bayarController.text = '100000';
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    const Text('Kembalian', style: textJudul, textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    Text(
-                      _jumlahBayar == 0
-                          ? '-'
-                          : (_kembalian >= 0
-                              ? formatRupiah(_kembalian)
-                              : 'Uang kurang ${formatRupiah(-_kembalian)}'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: (_kembalian < 0 && _jumlahBayar > 0)
-                            ? Colors.red
-                            : AppColors.sekunder,
                       ),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 12),
+
+                      // Tombol cepat nominal: Uang Pas, 50.000, 100.000
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          ActionChip(
+                            avatar: (_jumlahBayar == _totalBayar && _totalBayar > 0)
+                                ? const Icon(Icons.check, size: 16, color: AppColors.sekunder)
+                                : null,
+                            label: const Text('Uang Pas'),
+                            backgroundColor: AppColors.latar,
+                            labelStyle: const TextStyle(
+                              color: AppColors.sekunder,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _bayarController.text = _totalBayar.toString();
+                              });
+                            },
+                          ),
+                          ActionChip(
+                            label: const Text('Rp 50.000'),
+                            backgroundColor: AppColors.latar,
+                            labelStyle: const TextStyle(
+                              color: AppColors.sekunder,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _bayarController.text = '50000';
+                              });
+                            },
+                          ),
+                          ActionChip(
+                            label: const Text('Rp 100.000'),
+                            backgroundColor: AppColors.latar,
+                            labelStyle: const TextStyle(
+                              color: AppColors.sekunder,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _bayarController.text = '100000';
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      const Text('Kembalian', style: textJudul, textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                      Text(
+                        _jumlahBayar == 0
+                            ? '-'
+                            : (_kembalian >= 0
+                                ? formatRupiah(_kembalian)
+                                : 'Uang kurang ${formatRupiah(-_kembalian)}'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: (_kembalian < 0 && _jumlahBayar > 0)
+                              ? Colors.red
+                              : AppColors.sekunder,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
 
                     // Teks petunjuk saat tombol Bayar belum aktif (nominal belum mencukupi/diisi)
-                    if (!cukupUang) ...[
+                    if (!bisaBayar) ...[
                       Text(
                         _ongkir == null
                             ? 'Pilih ongkos kirim terlebih dahulu'
@@ -461,7 +540,9 @@ class _PaymentPageState extends State<PaymentPage> {
 
                     // Tombol Bayar
                     ElevatedButton(
-                      onPressed: (cukupUang && !_sudahDisimpan) ? _prosesBayar : null,
+                      onPressed: (bisaBayar && !_sudahDisimpan)
+                          ? (_tunai ? _prosesBayar : _buatPesanan)
+                          : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.utama,
                         foregroundColor: Colors.white,
@@ -472,9 +553,11 @@ class _PaymentPageState extends State<PaymentPage> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
-                        'Bayar',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      child: Text(
+                        _tunai
+                            ? 'Bayar'
+                            : (_sudahDisimpan ? 'Memproses...' : 'Buat Pesanan'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                     ),
                     const SizedBox(height: 12),

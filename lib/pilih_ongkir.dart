@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'ongkir_api.dart';
 import 'product.dart';
+import 'server.dart';
 
 // Form pengiriman: mencari tujuan lalu memilih layanan kurir
 class PilihOngkir extends StatefulWidget {
@@ -37,7 +38,7 @@ class _PilihOngkirState extends State<PilihOngkir> {
       if (!mounted || urutan != _urutanCari) return const [];
       setState(() => _pesan = hasil.isEmpty ? 'Lokasi tidak ditemukan' : null);
       return hasil;
-    } on OngkirGagal catch (e) {
+    } on ServerGagal catch (e) {
       if (mounted && urutan == _urutanCari) setState(() => _pesan = e.pesan);
       return const [];
     }
@@ -59,7 +60,7 @@ class _PilihOngkirState extends State<PilihOngkir> {
     try {
       hasil = await OngkirApi.hitung(tujuan.id, widget.berat);
       if (hasil.isEmpty) pesan = 'Tidak ada kurir untuk tujuan ini';
-    } on OngkirGagal catch (e) {
+    } on ServerGagal catch (e) {
       pesan = e.pesan;
     }
     if (!mounted || urutan != _urutanHitung) return;
@@ -98,15 +99,18 @@ class _PilihOngkirState extends State<PilihOngkir> {
             displayStringForOption: (tujuan) => tujuan.label,
             optionsBuilder: _cari,
             onSelected: _hitung,
-            fieldViewBuilder: (context, controller, focusNode, _) => TextField(
-              controller: controller,
-              focusNode: focusNode,
-              onChanged: (_) => _batalkanTujuan(),
-              decoration: const InputDecoration(
-                labelText: 'Kelurahan/Kecamatan Tujuan',
-                helperText: 'Ketik minimal 3 huruf lalu pilih dari daftar',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on, color: AppColors.sekunder),
+            fieldViewBuilder: (context, controller, focusNode, _) => Semantics(
+              container: true,
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                onChanged: (_) => _batalkanTujuan(),
+                decoration: const InputDecoration(
+                  labelText: 'Kelurahan/Kecamatan Tujuan',
+                  helperText: 'Ketik minimal 3 huruf lalu pilih dari daftar',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.location_on, color: AppColors.sekunder),
+                ),
               ),
             ),
             optionsViewBuilder: (context, onSelected, daftar) => Align(

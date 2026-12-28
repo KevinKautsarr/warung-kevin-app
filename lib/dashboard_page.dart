@@ -161,6 +161,7 @@ class _DashboardPageState extends State<DashboardPage> {
             for (final produk in _daftarProduk)
               if ((_jumlahPesanan[produk.kode] ?? 0) > 0)
                 ItemRiwayat(
+                  kode: produk.kode,
                   nama: produk.nama,
                   harga: produk.harga,
                   jumlah: _jumlahPesanan[produk.kode]!,

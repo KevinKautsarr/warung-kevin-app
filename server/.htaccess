@@ -1,4 +1,5 @@
 Options -Indexes
-<Files "penjualan.sql">
+# File database dan .env tidak boleh dibuka lewat browser
+<FilesMatch "(\.sql|^\.env.*)$">
     Require all denied
-</Files>
+</FilesMatch>

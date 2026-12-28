@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'product.dart';
 import 'riwayat.dart';
+import 'status_pesanan_page.dart';
 import 'struk_kartu.dart';
 
 // Halaman riwayat transaksi pesanan yang telah dibayar
@@ -195,9 +196,10 @@ class _RiwayatPageState extends State<RiwayatPage> {
 
   // Kartu ringkasan atas: jumlah transaksi dan total pendapatan
   Widget _buildRingkasan() {
-    // Ongkir dibayarkan ke kurir, jadi tidak dihitung sebagai pendapatan
-    final totalPendapatan =
-        _daftarTransaksi.fold<int>(0, (sum, t) => sum + t.total - t.ongkir);
+    // Hanya pesanan lunas yang dihitung, tanpa ongkir karena dibayarkan ke kurir
+    final totalPendapatan = _daftarTransaksi
+        .where((t) => t.status == 'lunas')
+        .fold<int>(0, (sum, t) => sum + t.total - t.ongkir);
 
     return Card(
       color: AppColors.aksen,
@@ -276,6 +278,19 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
+  // Pesanan yang belum lunas dibuka di halaman status agar bisa dilanjutkan
+  Future<void> _buka(Transaksi transaksi) async {
+    if (transaksi.status == 'lunas') {
+      _tampilkanRincian(transaksi);
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => StatusPesananPage(transaksi: transaksi)),
+    );
+    if (mounted) _muatData();
+  }
+
   // Kartu putih tiap item transaksi
   Widget _buildKartuTransaksi(Transaksi transaksi) {
     final totalItem =
@@ -288,7 +303,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => _tampilkanRincian(transaksi),
+        onTap: () => _buka(transaksi),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -324,7 +339,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '$totalItem item (${transaksi.items.length} menu)',
+                      '$totalItem item (${transaksi.items.length} menu)\n${transaksi.labelStatus}',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.teksUtama.withAlpha(160),

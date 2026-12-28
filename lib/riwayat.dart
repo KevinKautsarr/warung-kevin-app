@@ -4,11 +4,13 @@ import 'product.dart';
 
 // Model item yang dipesan dalam satu transaksi
 class ItemRiwayat {
+  final String kode;
   final String nama;
   final int harga;
   final int jumlah;
 
   const ItemRiwayat({
+    this.kode = '',
     required this.nama,
     required this.harga,
     required this.jumlah,
@@ -18,12 +20,14 @@ class ItemRiwayat {
   int get subtotal => harga * jumlah;
 
   Map<String, dynamic> toJson() => {
+        'kode': kode,
         'nama': nama,
         'harga': harga,
         'jumlah': jumlah,
       };
 
   factory ItemRiwayat.fromJson(Map<String, dynamic> json) => ItemRiwayat(
+        kode: json['kode'] as String? ?? '',
         nama: json['nama'] as String? ?? '',
         harga: (json['harga'] as num?)?.toInt() ?? 0,
         jumlah: (json['jumlah'] as num?)?.toInt() ?? 0,
@@ -42,6 +46,10 @@ class Transaksi {
   final String tujuan;
   final int uangDiterima;
   final int kembalian;
+  // Sama dengan kolom metode dan status di tabel jual, tunai selalu lunas
+  final String metode;
+  final String status;
+  final String linkBayar;
 
   const Transaksi({
     required this.id,
@@ -53,7 +61,25 @@ class Transaksi {
     this.tujuan = '',
     required this.uangDiterima,
     required this.kembalian,
+    this.metode = 'tunai',
+    this.status = 'lunas',
+    this.linkBayar = '',
   });
+
+  bool get tunai => metode == 'tunai';
+  bool get belumSelesai => status != 'lunas' && status != 'gagal';
+
+  String get labelStatus => switch (status) {
+        'lunas' => 'Lunas',
+        'dicek' => 'Bukti Sedang Dicek',
+        'ditolak' => 'Bukti Ditolak',
+        'gagal' => 'Pembayaran Gagal',
+        _ => 'Menunggu Pembayaran',
+      };
+
+  // Salinan transaksi dengan status terbaru dari server
+  Transaksi denganStatus(String statusBaru) =>
+      Transaksi.fromJson({...toJson(), 'status': statusBaru});
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -65,6 +91,9 @@ class Transaksi {
         'tujuan': tujuan,
         'uangDiterima': uangDiterima,
         'kembalian': kembalian,
+        'metode': metode,
+        'status': status,
+        'linkBayar': linkBayar,
       };
 
   factory Transaksi.fromJson(Map<String, dynamic> json) {
@@ -81,6 +110,9 @@ class Transaksi {
       tujuan: json['tujuan'] as String? ?? '',
       uangDiterima: (json['uangDiterima'] as num?)?.toInt() ?? 0,
       kembalian: (json['kembalian'] as num?)?.toInt() ?? 0,
+      metode: json['metode'] as String? ?? 'tunai',
+      status: json['status'] as String? ?? 'lunas',
+      linkBayar: json['linkBayar'] as String? ?? '',
     );
   }
 }
@@ -129,8 +161,13 @@ String buatTeksStruk(Transaksi t) {
     buffer.writeln('Ongkir         : ${formatRupiah(t.ongkir)}');
   }
   buffer.writeln('Total          : ${formatRupiah(t.total)}');
-  buffer.writeln('Uang Diterima  : ${formatRupiah(t.uangDiterima)}');
-  buffer.writeln('Kembalian      : ${formatRupiah(t.kembalian)}');
+  if (t.tunai) {
+    buffer.writeln('Uang Diterima  : ${formatRupiah(t.uangDiterima)}');
+    buffer.writeln('Kembalian      : ${formatRupiah(t.kembalian)}');
+  } else {
+    buffer.writeln('Metode         : ${t.metode}');
+    buffer.writeln('Status         : ${t.labelStatus}');
+  }
   buffer.write('Terima kasih!');
   return buffer.toString();
 }
@@ -177,6 +214,17 @@ class RiwayatStorage {
     } catch (_) {
       // Tangani kemungkinan error storage secara aman
     }
+  }
+
+  // Mengganti transaksi yang nomornya sama, misalnya saat status berubah
+  static Future<void> perbarui(Transaksi transaksi) async {
+    final list = await muat();
+    final posisi = list.indexWhere((t) => t.id == transaksi.id);
+    if (posisi < 0) return;
+    list[posisi] = transaksi;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _kunciRiwayat, jsonEncode(list.map((t) => t.toJson()).toList()));
   }
 
   // Menghapus seluruh data riwayat dari SharedPreferences
