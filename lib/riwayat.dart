@@ -35,7 +35,11 @@ class Transaksi {
   final String id;
   final DateTime waktu;
   final List<ItemRiwayat> items;
+  // Total sudah termasuk ongkir
   final int total;
+  final int ongkir;
+  final String kurir;
+  final String tujuan;
   final int uangDiterima;
   final int kembalian;
 
@@ -44,6 +48,9 @@ class Transaksi {
     required this.waktu,
     required this.items,
     required this.total,
+    this.ongkir = 0,
+    this.kurir = '',
+    this.tujuan = '',
     required this.uangDiterima,
     required this.kembalian,
   });
@@ -53,6 +60,9 @@ class Transaksi {
         'waktu': waktu.toIso8601String(),
         'items': items.map((i) => i.toJson()).toList(),
         'total': total,
+        'ongkir': ongkir,
+        'kurir': kurir,
+        'tujuan': tujuan,
         'uangDiterima': uangDiterima,
         'kembalian': kembalian,
       };
@@ -66,6 +76,9 @@ class Transaksi {
           .map((item) => ItemRiwayat.fromJson(item as Map<String, dynamic>))
           .toList(),
       total: (json['total'] as num?)?.toInt() ?? 0,
+      ongkir: (json['ongkir'] as num?)?.toInt() ?? 0,
+      kurir: json['kurir'] as String? ?? '',
+      tujuan: json['tujuan'] as String? ?? '',
       uangDiterima: (json['uangDiterima'] as num?)?.toInt() ?? 0,
       kembalian: (json['kembalian'] as num?)?.toInt() ?? 0,
     );
@@ -110,6 +123,11 @@ String buatTeksStruk(Transaksi t) {
     buffer.writeln('  ${item.jumlah} x ${formatRupiah(item.harga)} = ${formatRupiah(item.subtotal)}');
   }
   buffer.writeln('------------------------');
+  if (t.kurir.isNotEmpty) {
+    buffer.writeln('Dikirim ke     : ${t.tujuan}');
+    buffer.writeln('Kurir          : ${t.kurir}');
+    buffer.writeln('Ongkir         : ${formatRupiah(t.ongkir)}');
+  }
   buffer.writeln('Total          : ${formatRupiah(t.total)}');
   buffer.writeln('Uang Diterima  : ${formatRupiah(t.uangDiterima)}');
   buffer.writeln('Kembalian      : ${formatRupiah(t.kembalian)}');

@@ -195,8 +195,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
 
   // Kartu ringkasan atas: jumlah transaksi dan total pendapatan
   Widget _buildRingkasan() {
+    // Ongkir dibayarkan ke kurir, jadi tidak dihitung sebagai pendapatan
     final totalPendapatan =
-        _daftarTransaksi.fold<int>(0, (sum, t) => sum + t.total);
+        _daftarTransaksi.fold<int>(0, (sum, t) => sum + t.total - t.ongkir);
 
     return Card(
       color: AppColors.aksen,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'ongkir_api.dart';
+import 'pilih_ongkir.dart';
 import 'product.dart';
 import 'riwayat.dart';
 import 'struk_kartu.dart';
@@ -25,8 +27,20 @@ class _PaymentPageState extends State<PaymentPage> {
   // Flag untuk pencegahan penyimpanan ganda jika tombol bayar ditekan berulang
   bool _sudahDisimpan = false;
 
+  // Perkiraan berat tiap porsi atau gelas dalam gram, untuk menghitung ongkir
+  static const int _beratPerItem = 500;
+
+  Tujuan? _tujuan;
+  Ongkir? _ongkir;
+
+  int get _berat =>
+      widget.pesanan.fold<int>(0, (jumlah, i) => jumlah + i.jumlah) * _beratPerItem;
+
+  // Total pembayaran sudah termasuk ongkir
+  int get _totalBayar => widget.total + (_ongkir?.biaya ?? 0);
+
   int get _jumlahBayar => int.tryParse(_bayarController.text) ?? 0;
-  int get _kembalian => _jumlahBayar - widget.total;
+  int get _kembalian => _jumlahBayar - _totalBayar;
 
   @override
   void initState() {
@@ -45,6 +59,15 @@ class _PaymentPageState extends State<PaymentPage> {
     super.dispose();
   }
 
+  void _ongkirDipilih(Tujuan? tujuan, Ongkir? ongkir) {
+    setState(() {
+      _tujuan = tujuan;
+      _ongkir = ongkir;
+      // Total berubah, jadi nominal uang perlu diisi ulang
+      _bayarController.clear();
+    });
+  }
+
   // Memproses pembayaran: bangun Transaksi, simpan ke riwayat SATU KALI saja, lalu tampilkan dialog sukses
   void _prosesBayar() {
     // Pencegahan penyimpanan ganda jika tombol ditekan berulang kali
@@ -57,7 +80,10 @@ class _PaymentPageState extends State<PaymentPage> {
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       waktu: DateTime.now(),
       items: widget.pesanan,
-      total: widget.total,
+      total: _totalBayar,
+      ongkir: _ongkir!.biaya,
+      kurir: _ongkir!.nama,
+      tujuan: _tujuan!.label,
       uangDiterima: _jumlahBayar,
       kembalian: _kembalian,
     );
@@ -84,7 +110,9 @@ class _PaymentPageState extends State<PaymentPage> {
           children: [
             Icon(Icons.check_circle, color: Colors.green, size: 28),
             SizedBox(width: 8),
-            Text('Pembayaran Berhasil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            Flexible(
+              child: Text('Pembayaran Berhasil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            ),
           ],
         ),
         // StrukKartu sebagai isi dialog yang dapat digulir bila panjang
@@ -165,6 +193,25 @@ class _PaymentPageState extends State<PaymentPage> {
     );
   }
 
+  Widget _barisBiaya(String label, String nilai) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: AppColors.teksUtama)),
+          Text(
+            nilai,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.sekunder,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const textJudul = TextStyle(
@@ -173,7 +220,9 @@ class _PaymentPageState extends State<PaymentPage> {
       color: AppColors.sekunder,
     );
 
-    final bool cukupUang = widget.total > 0 && _kembalian >= 0;
+    // Ongkir harus dipilih dulu sebelum bisa membayar
+    final bool cukupUang =
+        _ongkir != null && _totalBayar > 0 && _kembalian >= 0;
 
     // Daftar menu yang dipesan untuk ditampilkan di ringkasan
     final itemDipesan = widget.pesanan;
@@ -264,6 +313,27 @@ class _PaymentPageState extends State<PaymentPage> {
                       const SizedBox(height: 20),
                     ],
 
+                    // Pengiriman: pilihan ongkir dari RajaOngkir
+                    const Row(
+                      children: [
+                        Icon(Icons.local_shipping, color: AppColors.sekunder, size: 22),
+                        SizedBox(width: 8),
+                        Text('Pengiriman', style: textJudul),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    PilihOngkir(
+                      berat: _berat,
+                      onDipilih: _ongkirDipilih,
+                    ),
+                    const SizedBox(height: 16),
+                    _barisBiaya('Subtotal Pesanan', formatRupiah(widget.total)),
+                    _barisBiaya(
+                      'Ongkos Kirim',
+                      _ongkir == null ? 'Belum dipilih' : formatRupiah(_ongkir!.biaya),
+                    ),
+                    const SizedBox(height: 16),
+
                     const Text('Total Transaksi', style: textJudul, textAlign: TextAlign.center),
                     const SizedBox(height: 8),
                     Container(
@@ -273,7 +343,7 @@ class _PaymentPageState extends State<PaymentPage> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        formatRupiah(widget.total),
+                        formatRupiah(_totalBayar),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 22,
@@ -310,7 +380,7 @@ class _PaymentPageState extends State<PaymentPage> {
                       alignment: WrapAlignment.center,
                       children: [
                         ActionChip(
-                          avatar: (_jumlahBayar == widget.total && widget.total > 0)
+                          avatar: (_jumlahBayar == _totalBayar && _totalBayar > 0)
                               ? const Icon(Icons.check, size: 16, color: AppColors.sekunder)
                               : null,
                           label: const Text('Uang Pas'),
@@ -321,7 +391,7 @@ class _PaymentPageState extends State<PaymentPage> {
                           ),
                           onPressed: () {
                             setState(() {
-                              _bayarController.text = widget.total.toString();
+                              _bayarController.text = _totalBayar.toString();
                             });
                           },
                         ),
@@ -377,7 +447,9 @@ class _PaymentPageState extends State<PaymentPage> {
                     // Teks petunjuk saat tombol Bayar belum aktif (nominal belum mencukupi/diisi)
                     if (!cukupUang) ...[
                       Text(
-                        'Masukkan nominal uang untuk membayar',
+                        _ongkir == null
+                            ? 'Pilih ongkos kirim terlebih dahulu'
+                            : 'Masukkan nominal uang untuk membayar',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,

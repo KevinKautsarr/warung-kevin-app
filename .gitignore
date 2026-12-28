@@ -54,3 +54,5 @@ app.*.map.json
 # Rahasia
 .env
 .env.*
+# API key RajaOngkir
+rajaongkir_key.php

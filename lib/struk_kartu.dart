@@ -201,6 +201,47 @@ class StrukKartu extends StatelessWidget {
             const GarisPutusPutus(color: Colors.black26),
             const SizedBox(height: 12),
 
+            // Rincian pengiriman (transaksi lama tidak punya data ini)
+            if (transaksi.kurir.isNotEmpty) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ongkir ${transaksi.kurir}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.teksUtama,
+                          ),
+                        ),
+                        Text(
+                          transaksi.tujuan,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.teksUtama.withAlpha(140),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatRupiah(transaksi.ongkir),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.sekunder,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+
             // Total Belanja (dalam pil warna aksen)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
