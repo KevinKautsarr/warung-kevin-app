@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'product.dart';
 import 'riwayat.dart';
+import 'struk_kartu.dart';
 
 // Halaman riwayat transaksi pesanan yang telah dibayar
 class RiwayatPage extends StatefulWidget {
@@ -83,174 +84,109 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  // Menampilkan bottom sheet rincian detail pesanan dan transaksi
+  // Menampilkan bottom sheet rincian detail pesanan berupa StrukKartu bergambar dengan tombol Bagikan Struk
   void _tampilkanRincian(Transaksi transaksi) {
+    final GlobalKey kunciStruk = GlobalKey();
+    bool sedangMenyiapkan = false;
+    bool gagal = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.75,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Garis pegangan (drag handle)
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 360,
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // StrukKartu bergaya tiket yang dapat digulir bila panjang
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: RepaintBoundary(
+                      key: kunciStruk,
+                      child: StrukKartu(transaksi: transaksi),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
-              // Header judul dan tanggal
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Rincian Transaksi',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.sekunder,
-                    ),
-                  ),
-                  Text(
-                    formatTanggal(transaksi.waktu),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.teksUtama.withAlpha(160),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-
-              // Daftar item yang dipesan
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: transaksi.items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, index) {
-                    final item = transaksi.items[index];
+                // Tombol Bagikan Struk dan Tombol Tutup
+                StatefulBuilder(
+                  builder: (ctx, setBtnState) {
                     return Row(
                       children: [
                         Expanded(
-                          flex: 3,
-                          child: Text(
-                            item.nama,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.teksUtama,
+                          child: OutlinedButton.icon(
+                            icon: sedangMenyiapkan
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.share, size: 18),
+                            label: Text(
+                              sedangMenyiapkan
+                                  ? 'Menyiapkan...'
+                                  : (gagal ? 'Gagal, coba lagi' : 'Bagikan Struk'),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                             ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.sekunder,
+                              side: const BorderSide(color: AppColors.sekunder),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: sedangMenyiapkan
+                                ? null
+                                : () async {
+                                    setBtnState(() {
+                                      sedangMenyiapkan = true;
+                                      gagal = false;
+                                    });
+                                    final berhasil = await bagikanStruk(kunciStruk);
+                                    try {
+                                      setBtnState(() {
+                                        sedangMenyiapkan = false;
+                                        gagal = !berhasil;
+                                      });
+                                    } catch (_) {}
+                                  },
                           ),
                         ),
+                        const SizedBox(width: 12),
+                        // Tombol Tutup
                         Expanded(
-                          flex: 2,
-                          child: Text(
-                            '${item.jumlah} x ${formatRupiah(item.harga)}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.utama,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            formatRupiah(item.subtotal),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.sekunder,
-                            ),
+                            child: const Text('Tutup', style: TextStyle(fontWeight: FontWeight.bold)),
                           ),
                         ),
                       ],
                     );
                   },
                 ),
-              ),
-
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-
-              // Rincian total, uang diterima, dan kembalian
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Total',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    formatRupiah(transaksi.total),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.utama,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Uang Diterima:'),
-                  Text(
-                    formatRupiah(transaksi.uangDiterima),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Kembalian:'),
-                  Text(
-                    formatRupiah(transaksi.kembalian),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Tombol Tutup
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.utama,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: const Text('Tutup', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

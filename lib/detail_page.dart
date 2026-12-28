@@ -1,19 +1,33 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'gambar_produk.dart';
 import 'product.dart';
 
-// Halaman detail untuk menampilkan deskripsi lengkap produk
-class DetailPage extends StatelessWidget {
+// Halaman detail untuk menampilkan deskripsi lengkap produk dan memilih kuantitas pesanan
+class DetailPage extends StatefulWidget {
   final Product product;
+  final int jumlahDipesan;
 
-  const DetailPage({super.key, required this.product});
+  const DetailPage({
+    super.key,
+    required this.product,
+    this.jumlahDipesan = 0,
+  });
+
+  @override
+  State<DetailPage> createState() => _DetailPageState();
+}
+
+class _DetailPageState extends State<DetailPage> {
+  // Variabel kuantitas pesanan yang akan ditambahkan (awal 1, min 1, maks 99)
+  int _jumlah = 1;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.latar,
       appBar: AppBar(
-        title: Text(product.nama),
+        title: Text(widget.product.nama),
         centerTitle: true,
       ),
       // Konten dibatasi maksimum 480px dan diratakan di tengah layar
@@ -38,21 +52,13 @@ class DetailPage extends StatelessWidget {
                         aspectRatio: 1.2,
                         child: Container(
                           color: AppColors.latar,
-                          child: Image.asset(
-                            product.gambar,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(
-                              Icons.restaurant,
-                              size: 80,
-                              color: AppColors.sekunder,
-                            ),
-                          ),
+                          child: GambarProduk(gambar: widget.product.gambar, ukuranIkon: 80),
                         ),
                       ),
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      product.nama,
+                      widget.product.nama,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 22,
@@ -68,7 +74,7 @@ class DetailPage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        formatRupiah(product.harga),
+                        formatRupiah(widget.product.harga),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -76,6 +82,28 @@ class DetailPage extends StatelessWidget {
                         ),
                       ),
                     ),
+
+                    // Chip info porsi yang sudah dipesan sebelumnya bila > 0
+                    if (widget.jumlahDipesan > 0) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.latar,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.sekunder.withAlpha(50)),
+                        ),
+                        child: Text(
+                          'Sudah dipesan: ${widget.jumlahDipesan} porsi',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.sekunder,
+                          ),
+                        ),
+                      ),
+                    ],
+
                     const SizedBox(height: 20),
                     const Divider(),
                     const SizedBox(height: 10),
@@ -94,7 +122,7 @@ class DetailPage extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        product.deskripsi,
+                        widget.product.deskripsi,
                         style: const TextStyle(
                           fontSize: 15,
                           color: AppColors.teksUtama,
@@ -102,20 +130,80 @@ class DetailPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 24),
 
-                    // Tombol Tambah ke Total
+                    // Stepper "- jumlah +" bergaya pil seperti pada dashboard
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.sekunder.withAlpha(60)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black12,
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Tombol kurang (-)
+                          InkWell(
+                            onTap: _jumlah > 1
+                                ? () => setState(() => _jumlah--)
+                                : null,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.remove,
+                                size: 20,
+                                color: _jumlah > 1 ? AppColors.utama : Colors.grey,
+                              ),
+                            ),
+                          ),
+                          // Label kuantitas
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              '$_jumlah',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.teksUtama,
+                              ),
+                            ),
+                          ),
+                          // Tombol tambah (+)
+                          InkWell(
+                            onTap: _jumlah < 99
+                                ? () => setState(() => _jumlah++)
+                                : null,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.add,
+                                size: 20,
+                                color: _jumlah < 99 ? AppColors.utama : Colors.grey,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Tombol Tambah ke Total (mengembalikan nilai kuantitas bertipe int)
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.add_shopping_cart, color: Colors.white),
-                        label: const Text(
-                          'Tambah ke Total',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
+                      child: ElevatedButton(
                         onPressed: () {
-                          // Navigator pop kembali ke dashboard dengan sinyal true untuk menambah pesanan
-                          Navigator.pop(context, true);
+                          // Mengembalikan jumlah pesanan (_jumlah) ke DashboardPage
+                          Navigator.pop(context, _jumlah);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.utama,
@@ -125,17 +213,37 @@ class DetailPage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.add_shopping_cart, color: Colors.white, size: 20),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'Tambah ke Total',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '(${formatRupiah(_jumlah * widget.product.harga)})',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Tombol Kembali
+                    // Tombol Kembali (mengembalikan nilai null)
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton(
                         onPressed: () {
-                          // Navigator pop kembali ke dashboard tanpa menambah pesanan
-                          Navigator.pop(context, false);
+                          // Membatalkan penambahan pesanan dan kembali ke Dashboard
+                          Navigator.pop(context, null);
                         },
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.sekunder,

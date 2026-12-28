@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_colors.dart';
 import 'call_center_page.dart';
+import 'database/db_helper.dart';
 import 'detail_page.dart';
+import 'gambar_produk.dart';
+import 'kelola_produk_page.dart';
 import 'login_page.dart';
 import 'maps_page.dart';
 import 'payment_page.dart';
 import 'product.dart';
+import 'riwayat.dart';
 import 'riwayat_page.dart';
 import 'sms_page.dart';
 import 'update_user_page.dart';
@@ -26,26 +30,57 @@ class _DashboardPageState extends State<DashboardPage> {
   // Total nominal belanja yang dihitung secara dinamis
   int total = 0;
 
-  // Menyimpan jumlah pesanan per nama produk (Map<String, int>)
-  final Map<String, int> _jumlahPesanan = {};
+  // Kategori menu yang sedang dipilih pada filter ('Semua', 'Menu Ikan', 'Minuman')
+  String _kategoriTerpilih = 'Semua';
+
+  // Menyimpan jumlah pesanan per id produk (Map<int, int>)
+  final Map<int, int> _jumlahPesanan = {};
+
+  // Daftar produk yang dibaca dari SQLite
+  List<Product> _daftarProduk = [];
+  bool _memuatProduk = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatProduk();
+  }
+
+  // Membaca ulang produk dari SQLite, dipanggil saat dashboard dibuka dan setelah produk dikelola
+  Future<void> _muatProduk() async {
+    final data = await DbHelper().getAllProduk();
+    if (!mounted) return;
+    setState(() {
+      _daftarProduk = data;
+      _memuatProduk = false;
+      // Produk yang sudah dihapus ikut dikeluarkan dari pesanan
+      final idTersedia = data.map((p) => p.id).toSet();
+      _jumlahPesanan.removeWhere((id, _) => !idTersedia.contains(id));
+      total = _hitungTotal();
+    });
+  }
+
+  // Daftar produk yang ditampilkan sesuai filter kategori terpilih
+  List<Product> get _produkTerfilter {
+    if (_kategoriTerpilih == 'Semua') {
+      return _daftarProduk;
+    }
+    return _daftarProduk.where((p) => p.kategori == _kategoriTerpilih).toList();
+  }
 
   // Menghitung ulang total belanja (qty x harga) untuk memastikan nilai selalu tepat dan tidak pernah negatif
   int _hitungTotal() {
     int subtotal = 0;
-    for (final entry in _jumlahPesanan.entries) {
-      final produk = daftarProduk.firstWhere(
-        (p) => p.nama == entry.key,
-        orElse: () => Product(nama: entry.key, deskripsi: '', harga: 0, gambar: ''),
-      );
-      subtotal += entry.value * produk.harga;
+    for (final produk in _daftarProduk) {
+      subtotal += (_jumlahPesanan[produk.id] ?? 0) * produk.harga;
     }
     return subtotal < 0 ? 0 : subtotal;
   }
 
-  // Menambah 1 kuantitas produk ke total belanja dan memperbarui tampilan
-  void _tambahItem(Product produk) {
+  // Menambah kuantitas produk ke pesanan (parameter jumlah opsional, default 1)
+  void _tambahItem(Product produk, [int jumlah = 1]) {
     setState(() {
-      _jumlahPesanan[produk.nama] = (_jumlahPesanan[produk.nama] ?? 0) + 1;
+      _jumlahPesanan[produk.id!] = (_jumlahPesanan[produk.id] ?? 0) + jumlah;
       total = _hitungTotal();
     });
   }
@@ -53,11 +88,11 @@ class _DashboardPageState extends State<DashboardPage> {
   // Mengurangi 1 kuantitas produk; jika mencapai 0, produk dihapus dari pesanan dan stepper hilang
   void _kurangItem(Product produk) {
     setState(() {
-      final saatIni = _jumlahPesanan[produk.nama] ?? 0;
+      final saatIni = _jumlahPesanan[produk.id] ?? 0;
       if (saatIni > 1) {
-        _jumlahPesanan[produk.nama] = saatIni - 1;
+        _jumlahPesanan[produk.id!] = saatIni - 1;
       } else {
-        _jumlahPesanan.remove(produk.nama);
+        _jumlahPesanan.remove(produk.id);
       }
       total = _hitungTotal();
     });
@@ -107,7 +142,15 @@ class _DashboardPageState extends State<DashboardPage> {
       MaterialPageRoute(
         builder: (_) => PaymentPage(
           total: total,
-          pesanan: Map.from(_jumlahPesanan),
+          pesanan: [
+            for (final produk in _daftarProduk)
+              if ((_jumlahPesanan[produk.id] ?? 0) > 0)
+                ItemRiwayat(
+                  nama: produk.nama,
+                  harga: produk.harga,
+                  jumlah: _jumlahPesanan[produk.id]!,
+                ),
+          ],
         ),
       ),
     );
@@ -186,6 +229,13 @@ class _DashboardPageState extends State<DashboardPage> {
           context,
           MaterialPageRoute(builder: (_) => const MapsPage()),
         );
+        break;
+      case 'kelola':
+        // Setelah kembali dari Kelola Produk, daftar di dashboard dibaca ulang
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const KelolaProdukPage()),
+        ).then((_) => _muatProduk());
         break;
       case 'riwayat':
         Navigator.push(
@@ -304,6 +354,16 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
               PopupMenuItem(
+                value: 'kelola',
+                child: Row(
+                  children: [
+                    Icon(Icons.inventory_2_outlined, color: AppColors.sekunder, size: 20),
+                    SizedBox(width: 10),
+                    Text('Kelola Produk'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
                 value: 'riwayat',
                 child: Row(
                   children: [
@@ -383,6 +443,66 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ),
 
+                  // Bagian 1.5: Baris ChoiceChip horizontal filter kategori (Semua, Menu Ikan, Minuman)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: daftarKategori.map((kategori) {
+                            final bool terpilih = _kategoriTerpilih == kategori;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(
+                                  kategori,
+                                  style: TextStyle(
+                                    color: terpilih ? Colors.white : AppColors.sekunder,
+                                    fontWeight: terpilih ? FontWeight.bold : FontWeight.w500,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                selected: terpilih,
+                                selectedColor: AppColors.utama,
+                                backgroundColor: Colors.white,
+                                showCheckmark: false,
+                                side: BorderSide(
+                                  color: terpilih ? AppColors.utama : AppColors.sekunder,
+                                  width: 1,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                onSelected: (selected) {
+                                  // Mengganti kategori filter tanpa mereset pesanan / total
+                                  if (selected && _kategoriTerpilih != kategori) {
+                                    setState(() {
+                                      _kategoriTerpilih = kategori;
+                                    });
+                                  }
+                                },
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Tampilan saat produk sedang dimuat atau belum ada produk
+                  if (_memuatProduk || _produkTerfilter.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Center(
+                          child: _memuatProduk
+                              ? const CircularProgressIndicator()
+                              : const Text('Belum ada produk'),
+                        ),
+                      ),
+                    ),
+
                   // Bagian 2: SliverPadding & SliverGrid (2 kolom) berisi kartu produk
                   SliverPadding(
                     padding: const EdgeInsets.all(12),
@@ -396,19 +516,25 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
-                          final produk = daftarProduk[index];
-                          final int qty = _jumlahPesanan[produk.nama] ?? 0;
+                          final produk = _produkTerfilter[index];
+                          final int qty = _jumlahPesanan[produk.id] ?? 0;
 
-                          return Card(
-                            color: Colors.white,
-                            elevation: 3,
-                            clipBehavior: Clip.antiAlias, // agar foto langsung terpotong oleh sudut kartu
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
+                          // Transisi halus (200 ms) saat filter kategori berganti
+                          return AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(opacity: animation, child: child),
+                            child: Card(
+                              key: ValueKey('${_kategoriTerpilih}_${produk.id}'),
+                              color: Colors.white,
+                              elevation: 3,
+                              clipBehavior: Clip.antiAlias, // agar foto langsung terpotong oleh sudut kartu
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
                               children: [
                                 // Ketuk GAMBAR -> Total belanja bertambah (setState)
                                 // Jika qty > 0, terdapat kontrol stepper overlay berbentuk pil di bagian bawah foto
@@ -420,20 +546,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                       // AspectRatio 1.25 agar foto proporsional tanpa ruang kosong
                                       AspectRatio(
                                         aspectRatio: 1.25,
-                                        child: Image.asset(
-                                          produk.gambar,
-                                          fit: BoxFit.cover,
-                                          width: double.infinity,
-                                          errorBuilder: (context, error, stackTrace) =>
-                                              Container(
-                                            color: AppColors.latar,
-                                            child: const Icon(
-                                              Icons.restaurant,
-                                              size: 52,
-                                              color: AppColors.utama,
-                                            ),
-                                          ),
-                                        ),
+                                        child: GambarProduk(gambar: produk.gambar),
                                       ),
                                       // Stepper overlay (- qty +) di bagian bawah foto bila qty > 0
                                       if (qty > 0)
@@ -513,15 +626,19 @@ class _DashboardPageState extends State<DashboardPage> {
                                     borderRadius: BorderRadius.circular(6),
                                     onTap: () async {
                                       _messengerKey.currentState?.clearSnackBars();
-                                      final bool? tambah = await Navigator.push<bool>(
+                                      // Buka halaman detail dengan parameter jumlah pesanan saat ini
+                                      final int? tambah = await Navigator.push<int>(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (_) => DetailPage(product: produk),
+                                          builder: (_) => DetailPage(
+                                            product: produk,
+                                            jumlahDipesan: _jumlahPesanan[produk.id] ?? 0,
+                                          ),
                                         ),
                                       );
-                                      // Jika tombol "Tambah ke Total" di halaman detail ditekan
-                                      if (tambah == true) {
-                                        _tambahItem(produk);
+                                      // Jika kuantitas dari halaman detail valid (> 0), tambahkan ke total
+                                      if (tambah != null && tambah > 0) {
+                                        _tambahItem(produk, tambah);
                                       }
                                     },
                                     child: Padding(
@@ -576,9 +693,10 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ),
                               ],
                             ),
+                            ),
                           );
                         },
-                        childCount: daftarProduk.length,
+                        childCount: _produkTerfilter.length,
                       ),
                     ),
                   ),

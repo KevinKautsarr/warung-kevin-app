@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'product.dart';
 
 // Model item yang dipesan dalam satu transaksi
 class ItemRiwayat {
@@ -96,6 +97,26 @@ String formatTanggal(DateTime waktu) {
   return '$d $m $y, $h:$min';
 }
 
+// Logika salin struk: menyusun teks struk pembayaran polos untuk dibagikan / disalin ke clipboard
+String buatTeksStruk(Transaksi t) {
+  final buffer = StringBuffer();
+  buffer.writeln('STRUK PEMBAYARAN');
+  buffer.writeln('Warung Kevin');
+  buffer.writeln('Bandungrejo, Mranggen, Demak');
+  buffer.writeln(formatTanggal(t.waktu));
+  buffer.writeln('------------------------');
+  for (final item in t.items) {
+    buffer.writeln(item.nama);
+    buffer.writeln('  ${item.jumlah} x ${formatRupiah(item.harga)} = ${formatRupiah(item.subtotal)}');
+  }
+  buffer.writeln('------------------------');
+  buffer.writeln('Total          : ${formatRupiah(t.total)}');
+  buffer.writeln('Uang Diterima  : ${formatRupiah(t.uangDiterima)}');
+  buffer.writeln('Kembalian      : ${formatRupiah(t.kembalian)}');
+  buffer.write('Terima kasih!');
+  return buffer.toString();
+}
+
 // Kelas statis untuk mengelola penyimpanan riwayat transaksi di SharedPreferences
 class RiwayatStorage {
   static const String _kunciRiwayat = 'riwayat';
@@ -150,4 +171,3 @@ class RiwayatStorage {
     }
   }
 }
-

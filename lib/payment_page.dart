@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'product.dart';
 import 'riwayat.dart';
+import 'struk_kartu.dart';
 
 // Halaman pembayaran dengan ringkasan pesanan, tombol cepat nominal, dan dialog sukses
 class PaymentPage extends StatefulWidget {
   final int total;
-  final Map<String, int> pesanan;
+  final List<ItemRiwayat> pesanan;
 
   const PaymentPage({
     super.key,
     required this.total,
-    this.pesanan = const {},
+    this.pesanan = const [],
   });
 
   @override
@@ -52,26 +53,10 @@ class _PaymentPageState extends State<PaymentPage> {
       _sudahDisimpan = true;
     });
 
-    // Bangun daftar ItemRiwayat dari pesanan yang aktif
-    final items = <ItemRiwayat>[];
-    widget.pesanan.forEach((nama, jumlah) {
-      if (jumlah > 0) {
-        final produk = daftarProduk.firstWhere(
-          (p) => p.nama == nama,
-          orElse: () => Product(nama: nama, deskripsi: '', harga: 0, gambar: ''),
-        );
-        items.add(ItemRiwayat(
-          nama: nama,
-          harga: produk.harga,
-          jumlah: jumlah,
-        ));
-      }
-    });
-
     final transaksi = Transaksi(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       waktu: DateTime.now(),
-      items: items,
+      items: widget.pesanan,
       total: widget.total,
       uangDiterima: _jumlahBayar,
       kembalian: _kembalian,
@@ -81,13 +66,14 @@ class _PaymentPageState extends State<PaymentPage> {
     RiwayatStorage.simpan(transaksi);
 
     // Tampilkan dialog konfirmasi sukses pembayaran
-    _tampilkanDialogSukses();
+    _tampilkanDialogSukses(transaksi);
   }
 
-  // Dialog sukses pembayaran menampilkan total, uang diterima, dan kembalian
-  void _tampilkanDialogSukses() {
-    final bayar = _jumlahBayar;
-    final kembali = _kembalian;
+  // Dialog sukses pembayaran menampilkan kartu struk bergambar, tombol bagikan struk, dan tombol selesai
+  void _tampilkanDialogSukses(Transaksi transaksi) {
+    final GlobalKey kunciStruk = GlobalKey();
+    bool sedangMenyiapkan = false;
+    bool gagal = false;
 
     showDialog(
       context: context,
@@ -98,68 +84,81 @@ class _PaymentPageState extends State<PaymentPage> {
           children: [
             Icon(Icons.check_circle, color: Colors.green, size: 28),
             SizedBox(width: 8),
-            Text('Pembayaran Berhasil', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('Pembayaran Berhasil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Terima kasih telah berbelanja di Warung Kevin!',
-              style: TextStyle(color: AppColors.teksUtama),
+        // StrukKartu sebagai isi dialog yang dapat digulir bila panjang
+        content: SizedBox(
+          width: 320,
+          child: SingleChildScrollView(
+            child: RepaintBoundary(
+              key: kunciStruk,
+              child: StrukKartu(transaksi: transaksi),
             ),
-            const Divider(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Total Belanja:'),
-                Text(
-                  formatRupiah(widget.total),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Uang Diterima:'),
-                Text(
-                  formatRupiah(bayar),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Kembalian:'),
-                Text(
-                  formatRupiah(kembali),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green,
-                  ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
         actions: [
-          ElevatedButton(
-            onPressed: () {
-              // Tutup dialog konfirmasi
-              Navigator.pop(dialogContext);
-              // Kembali ke dashboard dengan sinyal true agar keranjang/total dikosongkan
-              Navigator.pop(context, true);
+          StatefulBuilder(
+            builder: (ctx, setBtnState) {
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Tombol Bagikan Struk
+                  OutlinedButton.icon(
+                    icon: sedangMenyiapkan
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.sekunder,
+                            ),
+                          )
+                        : const Icon(Icons.share, size: 18),
+                    label: Text(
+                      sedangMenyiapkan
+                          ? 'Menyiapkan...'
+                          : (gagal ? 'Gagal, coba lagi' : 'Bagikan Struk'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.sekunder,
+                      side: const BorderSide(color: AppColors.sekunder),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    onPressed: sedangMenyiapkan
+                        ? null
+                        : () async {
+                            setBtnState(() {
+                              sedangMenyiapkan = true;
+                              gagal = false;
+                            });
+                            final berhasil = await bagikanStruk(kunciStruk);
+                            try {
+                              setBtnState(() {
+                                sedangMenyiapkan = false;
+                                gagal = !berhasil;
+                              });
+                            } catch (_) {}
+                          },
+                  ),
+                  const SizedBox(width: 8),
+                  // Tombol Selesai (mengosongkan pesanan dan kembali ke Dashboard)
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      Navigator.pop(context, true);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.utama,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    ),
+                    child: const Text('Selesai'),
+                  ),
+                ],
+              );
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.utama,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Selesai'),
           ),
         ],
       ),
@@ -176,10 +175,8 @@ class _PaymentPageState extends State<PaymentPage> {
 
     final bool cukupUang = widget.total > 0 && _kembalian >= 0;
 
-    // Filter daftar item pesanan yang memiliki kuantitas lebih dari 0
-    final itemDipesan = widget.pesanan.entries
-        .where((entry) => entry.value > 0)
-        .toList();
+    // Daftar menu yang dipesan untuk ditampilkan di ringkasan
+    final itemDipesan = widget.pesanan;
 
     return Scaffold(
       backgroundColor: AppColors.latar,
@@ -222,16 +219,6 @@ class _PaymentPageState extends State<PaymentPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         child: Column(
                           children: itemDipesan.map((item) {
-                            final produk = daftarProduk.firstWhere(
-                              (p) => p.nama == item.key,
-                              orElse: () => Product(
-                                nama: item.key,
-                                deskripsi: '',
-                                harga: 0,
-                                gambar: '',
-                              ),
-                            );
-                            final subtotal = produk.harga * item.value;
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
@@ -239,7 +226,7 @@ class _PaymentPageState extends State<PaymentPage> {
                                   Expanded(
                                     flex: 3,
                                     child: Text(
-                                      item.key,
+                                      item.nama,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.teksUtama,
@@ -249,7 +236,7 @@ class _PaymentPageState extends State<PaymentPage> {
                                   Expanded(
                                     flex: 2,
                                     child: Text(
-                                      '${item.value} x ${formatRupiah(produk.harga)}',
+                                      '${item.jumlah} x ${formatRupiah(item.harga)}',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 12,
@@ -260,7 +247,7 @@ class _PaymentPageState extends State<PaymentPage> {
                                   Expanded(
                                     flex: 2,
                                     child: Text(
-                                      formatRupiah(subtotal),
+                                      formatRupiah(item.subtotal),
                                       textAlign: TextAlign.right,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
