@@ -16,10 +16,7 @@ dependencies:
   latlong2: ^0.10.1
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
-  sqflite: ^2.4.2+1
-  path: ^1.9.1
-  image_picker: ^1.2.4
-  sqflite_common_ffi_web: ^1.1.1
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:
@@ -27,7 +24,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   # flutter_launcher_icons: hanya dev_dependency, tidak masuk ke APK release
   flutter_launcher_icons: ^0.14.3
-  sqflite_common_ffi: ^2.4.0+3
 
 # Konfigurasi ikon launcher untuk Android
 # Jalankan: dart run flutter_launcher_icons

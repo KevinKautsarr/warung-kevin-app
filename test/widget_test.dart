@@ -1,46 +1,57 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:warung_kevin/dashboard_page.dart';
-import 'package:warung_kevin/database/db_helper.dart';
 import 'package:warung_kevin/gambar_produk.dart';
 import 'package:warung_kevin/main.dart';
-import 'package:warung_kevin/product.dart';
+import 'package:warung_kevin/produk_api.dart';
 
-// Membuka dashboard lalu menunggu produk selesai dibaca dari SQLite
-Future<void> bukaDashboard(WidgetTester tester) async {
-  await tester.runAsync(() async {
-    await tester.pumpWidget(const MaterialApp(home: DashboardPage()));
-    await DbHelper().getAllProduk();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-  });
-  await tester.pump();
+const jsonBarang = '''
+[
+  {"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 25000, "deskripsi": "Nila", "kategori": "Menu Ikan", "gambar": ""},
+  {"kd_brg": "B-0002", "nm_brg": "Gurame Bakar", "harga": 35000.0, "deskripsi": null, "kategori": "Menu Ikan", "gambar": null}
+]''';
+
+// Membuka dashboard dengan jawaban API tiruan
+Future<void> bukaDashboard(WidgetTester tester, {int status = 200}) async {
+  ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, status));
+  await tester.pumpWidget(const MaterialApp(home: DashboardPage()));
+  await tester.pumpAndSettle();
 }
 
 void main() {
-  setUpAll(() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfiNoIsolate;
-    await databaseFactory.setDatabasesPath(
-        Directory.systemTemp.createTempSync('warung_kevin').path);
+  setUp(() {
+    ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, 200));
   });
 
-  test('Produk awal, tambah, ubah, dan hapus produk di SQLite', () async {
-    final db = DbHelper();
-    expect((await db.getAllProduk()).length, produkAwal.length);
+  testWidgets('Muat ulang memperbarui produk, harga, dan pesanan',
+      (WidgetTester tester) async {
+    await bukaDashboard(tester);
+    await tester.tap(find.byType(GambarProduk).first);
+    await tester.tap(find.byType(GambarProduk).last);
+    await tester.pump();
+    expect(find.text('Total : Rp. 60.000'), findsOneWidget);
 
-    final id = await db.saveProduk(const Product(
-        nama: 'Lele Bakar', deskripsi: 'Lele', harga: 20000, gambar: ''));
-    await db.updateProduk(Product(
-        id: id, nama: 'Lele Madu', deskripsi: 'Lele', harga: 22000, gambar: ''));
-    final lele = (await db.getAllProduk()).last;
-    expect(lele.nama, 'Lele Madu');
-    expect(lele.harga, 22000);
+    // Di server: harga B-0001 berubah dan B-0002 dihapus
+    ProdukApi.client = MockClient((_) async => http.Response(
+        '[{"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 27000}]', 200));
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.text('Gurame Bakar'), findsNothing);
+    expect(find.text('Total : Rp. 27.000'), findsOneWidget);
+  });
 
-    await db.deleteProduk(id);
-    expect((await db.getAllProduk()).length, produkAwal.length);
+  testWidgets('Dashboard memberi tahu jika server tidak bisa dihubungi',
+      (WidgetTester tester) async {
+    await bukaDashboard(tester, status: 500);
+    expect(find.text('Tidak dapat terhubung ke server'), findsOneWidget);
+
+    ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, 200));
+    await tester.tap(find.text('Coba Lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nila Bakar Kecap'), findsOneWidget);
   });
 
   testWidgets('App smoke test - splash screen shows store name and routes to login',
