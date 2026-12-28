@@ -1,0 +1,4 @@
+Options -Indexes
+<Files "penjualan.sql">
+    Require all denied
+</Files>
