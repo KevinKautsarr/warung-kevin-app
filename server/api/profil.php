@@ -6,7 +6,8 @@ $akun = wajibToken($connection);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     kirim(200, ['user_id' => $akun['user_id'], 'nama' => $akun['nama'],
-        'no_hp' => $akun['no_hp'], 'alamat' => $akun['alamat']]);
+        'no_hp' => $akun['no_hp'], 'alamat' => $akun['alamat'],
+        'punya_password' => $akun['password'] !== null]);
 }
 wajibPost();
 

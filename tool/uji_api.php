@@ -117,6 +117,45 @@ function ujiPesanan()
     cek('nama pembeli diambil dari akun', $nama === "O'Neil");
 }
 
+function ujiGoogle()
+{
+    global $connection;
+    require __DIR__ . '/../server/google.php';
+    $jumlah = fn() => $connection->query('SELECT COUNT(*) FROM user')->fetch_row()[0];
+    $awal = $jumlah();
+    $palsu = implode('.', array_map(fn($x) => rtrim(strtr(base64_encode($x), '+/', '-_'), '='),
+        ['{"alg":"RS256","kid":"x"}', '{"sub":"1"}', 'tandatangan']));
+    foreach (['' => 'kosong', 'abc' => 'asal', $palsu => 'palsu'] as $token => $nama) {
+        cek("token Google $nama ditolak", panggil('POST', 'google.php', ['id_token' => $token])[0] === 401);
+    }
+    cek('token salah tidak membuat akun', $jumlah() === $awal);
+
+    $sub = 'uji-' . bin2hex(random_bytes(6));
+    $data = ['aud' => 'id-kita', 'iss' => 'https://accounts.google.com', 'exp' => (string) (time() + 600),
+        'email_verified' => 'true', 'sub' => $sub, 'name' => 'Uji Google', 'email' => 'kevin@example.com'];
+    cek('data Google yang benar diterima', googleSah($data, 'id-kita'));
+    foreach (['aud' => 'aplikasi-lain', 'iss' => 'https://penipu.example', 'exp' => (string) (time() - 1),
+        'email_verified' => 'false', 'sub' => ''] as $kolom => $salah) {
+        cek("Google dengan $kolom salah ditolak", !googleSah([$kolom => $salah] + $data, 'id-kita'));
+    }
+    cek('Client ID kosong menolak semua', !googleSah(['aud' => ''] + $data, ''));
+
+    $id = akunGoogle($connection, $data);
+    $userId = 'uji_' . bin2hex(random_bytes(4));
+    $connection->query("UPDATE user SET user_id = '$userId' WHERE id = $id");
+    cek('masuk ulang memakai akun yang sama', akunGoogle($connection, $data) === $id);
+    require_once __DIR__ . '/../server/akun.php';
+    $token = buatToken($connection, $id);
+    $profil = panggil('GET', 'profil.php', [], $token)[1];
+    cek('akun Google belum punya password dan alamat', $profil['nama'] === 'Uji Google'
+        && $profil['punya_password'] === false && $profil['alamat'] === '');
+    cek('akun Google tidak bisa masuk dengan password kosong',
+        panggil('POST', 'masuk.php', ['user_id' => $userId, 'password' => ''])[0] === 401);
+    cek('akun Google bisa membuat password', panggil('POST', 'profil.php',
+        ['no_hp' => '081200000000', 'alamat' => 'Mranggen', 'password_baru' => 'baru12345'], $token)[0] === 200);
+    cek('akun biasa tercatat punya password', panggil('GET', 'profil.php', [], $token)[1]['punya_password'] === true);
+}
+
 // Membuka halaman web admin, mengembalikan [status HTTP, isi halaman]
 function admin($path, $data = null)
 {
@@ -248,6 +287,7 @@ if ($lokal) {
         ujiAkun();
         ujiPesanan();
         ujiAdmin();
+        ujiGoogle();
     } finally {
         hapusDataUji($connection);
     }

@@ -30,7 +30,8 @@ function cocokPassword($c, $user, $password)
 // Dipanggil di dalam transaksi agar tidak tersimpan separuh
 function buatAkun($c, $d)
 {
-    $hash = password_hash($d['password'], PASSWORD_DEFAULT);
+    // Akun Google tidak punya password
+    $hash = isset($d['password']) ? password_hash($d['password'], PASSWORD_DEFAULT) : null;
     $stmt = $c->prepare('INSERT INTO user (user_id, name, password, hak_akses) VALUES (?, ?, ?, 2)');
     $stmt->bind_param('sss', $d['user_id'], $d['nama'], $hash);
     $stmt->execute();

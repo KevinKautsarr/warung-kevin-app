@@ -254,11 +254,14 @@ bool periksaForm(GlobalKey<FormState> form) {
 class KotakPesan extends StatelessWidget {
   final String pesan;
 
-  const KotakPesan(this.pesan, {super.key});
+  // Menentukan warnanya, sama dengan warna status pesanan
+  final String status;
+
+  const KotakPesan(this.pesan, {super.key, this.status = 'gagal'});
 
   @override
   Widget build(BuildContext context) {
-    final (latar, teks) = warnaStatus('gagal');
+    final (latar, teks) = warnaStatus(status);
     return Semantics(
       liveRegion: true,
       child: Container(

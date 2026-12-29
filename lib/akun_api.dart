@@ -8,12 +8,15 @@ class Profil {
   final String nama;
   final String noHp;
   final String alamat;
+  // Bernilai false untuk akun Google yang belum membuat password
+  final bool punyaPassword;
 
   const Profil({
     required this.userId,
     required this.nama,
     required this.noHp,
     required this.alamat,
+    this.punyaPassword = true,
   });
 
   factory Profil.fromJson(Map<String, dynamic> json) => Profil(
@@ -21,6 +24,7 @@ class Profil {
         nama: json['nama'] as String? ?? '',
         noHp: json['no_hp'] as String? ?? '',
         alamat: json['alamat'] as String? ?? '',
+        punyaPassword: json['punya_password'] as bool? ?? true,
       );
 }
 
@@ -47,6 +51,13 @@ class AkunApi {
   static Future<void> masuk(String userId, String password) async {
     final json = await _kirim('masuk.php', {'user_id': userId, 'password': password});
     await Sesi.simpan(json['token'] as String, json['nama'] as String);
+  }
+
+  // Mengembalikan true jika nomor HP dan alamat akun sudah lengkap
+  static Future<bool> masukGoogle(String idToken) async {
+    final json = await _kirim('google.php', {'id_token': idToken});
+    await Sesi.simpan(json['token'] as String, json['nama'] as String);
+    return json['lengkap'] as bool;
   }
 
   // Tetap keluar dari aplikasi walaupun server tidak bisa dihubungi

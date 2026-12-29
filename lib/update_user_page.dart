@@ -6,7 +6,10 @@ import 'server.dart';
 
 // Halaman untuk mengubah username, password, dan data pengiriman di server
 class UpdateUserPage extends StatefulWidget {
-  const UpdateUserPage({super.key});
+  // Petunjuk di atas form, misalnya untuk akun Google yang baru dibuat
+  final String? pesan;
+
+  const UpdateUserPage({super.key, this.pesan});
 
   @override
   State<UpdateUserPage> createState() => _UpdateUserPageState();
@@ -24,7 +27,7 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
   Profil? _profil;
   bool _sibuk = false;
   String? _gagalMuat;
-  String? _pesan;
+  late String? _pesan = widget.pesan;
   String? _salahUser;
   String? _salahPassword;
 
@@ -67,7 +70,7 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
   // Password lama hanya diperlukan untuk mengganti username atau password
   String? _periksaPasswordLama(String nilai) {
     final ganti = _passwordBaru.text.isNotEmpty || _user.text.trim() != _profil!.userId;
-    return ganti && nilai.isEmpty
+    return _profil!.punyaPassword && ganti && nilai.isEmpty
         ? 'Isi password lama untuk mengganti username atau password'
         : null;
   }
@@ -131,7 +134,8 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_pesan != null) KotakPesan(_pesan!),
+          if (_pesan != null)
+            KotakPesan(_pesan!, status: _pesan == widget.pesan ? 'dicek' : 'gagal'),
           _judul('Username dan Password'),
           KolomIsian(
             controller: _user,
@@ -143,21 +147,24 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
             periksa: (nilai) =>
                 nilai.trim() == _profil!.userId ? null : periksaUsername(nilai),
           ),
-          KolomIsian(
-            controller: _passwordLama,
-            label: 'Password Lama',
-            ikon: Icons.lock_outline,
-            sandi: true,
-            kesalahan: _salahPassword,
-            onUbah: _hapusPesan,
-            periksa: _periksaPasswordLama,
-          ),
+          if (_profil!.punyaPassword)
+            KolomIsian(
+              controller: _passwordLama,
+              label: 'Password Lama',
+              ikon: Icons.lock_outline,
+              sandi: true,
+              kesalahan: _salahPassword,
+              onUbah: _hapusPesan,
+              periksa: _periksaPasswordLama,
+            ),
           KolomIsian(
             controller: _passwordBaru,
             label: 'Password Baru',
             ikon: Icons.lock_reset,
             sandi: true,
-            bantuan: 'Kosongkan jika tidak ingin diganti',
+            bantuan: _profil!.punyaPassword
+                ? 'Kosongkan jika tidak ingin diganti'
+                : 'Boleh dikosongkan, Anda masuk dengan Google',
             periksa: (nilai) => nilai.isEmpty ? null : periksaPassword(nilai),
           ),
           const SizedBox(height: 8),

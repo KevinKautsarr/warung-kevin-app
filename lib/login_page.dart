@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'akun_api.dart';
 import 'app_colors.dart';
 import 'dashboard_page.dart';
+import 'google_akun.dart';
 import 'komponen.dart';
 import 'server.dart';
+import 'tombol_google.dart' if (dart.library.js_interop) 'tombol_google_web.dart';
+import 'update_user_page.dart';
 
 // Halaman masuk dan daftar, akunnya tersimpan di database server
 class LoginPage extends StatefulWidget {
@@ -94,6 +98,44 @@ class _LoginPageState extends State<LoginPage> {
       });
     }
   }
+
+  // Tombol Google di Android: pilih akun dulu, lalu kirim buktinya ke server
+  Future<void> _tekanGoogle() async {
+    setState(() {
+      _sibuk = true;
+      _pesan = null;
+    });
+    try {
+      final idToken = await GoogleAkun.mintaIdToken();
+      if (idToken != null) return await _masukGoogle(idToken);
+      if (mounted) setState(() => _sibuk = false);
+    } on ServerGagal catch (e) {
+      if (mounted) _gagalGoogle(e.pesan);
+    }
+  }
+
+  Future<void> _masukGoogle(String idToken) async {
+    setState(() => _sibuk = true);
+    try {
+      final lengkap = await AkunApi.masukGoogle(idToken);
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      navigator.pushReplacement(MaterialPageRoute(builder: (_) => const DashboardPage()));
+      if (!lengkap) {
+        navigator.push(MaterialPageRoute(
+          builder: (_) => const UpdateUserPage(
+              pesan: 'Lengkapi nomor HP dan alamat agar pesanan bisa dikirim.'),
+        ));
+      }
+    } on ServerGagal catch (e) {
+      if (mounted) _gagalGoogle(e.pesan);
+    }
+  }
+
+  void _gagalGoogle(String pesan) => setState(() {
+        _sibuk = false;
+        _pesan = pesan;
+      });
 
   Widget _kepala() {
     return Container(
@@ -211,6 +253,27 @@ class _LoginPageState extends State<LoginPage> {
               sibuk: _sibuk,
               onTekan: _kirim,
             ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('atau', style: TextStyle(color: AppColors.teksRedup)),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+            ),
+            if (kIsWeb)
+              tombolGoogleWeb(_masukGoogle)
+            else
+              TombolGaris(
+                teks: 'Masuk dengan Google',
+                ikon: Icons.g_mobiledata,
+                onTekan: _sibuk ? null : _tekanGoogle,
+              ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: _sibuk ? null : _gantiMode,
