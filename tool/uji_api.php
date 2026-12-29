@@ -117,6 +117,109 @@ function ujiPesanan()
     cek('nama pembeli diambil dari akun', $nama === "O'Neil");
 }
 
+// Membuka halaman web admin, mengembalikan [status HTTP, isi halaman]
+function admin($path, $data = null)
+{
+    global $alamat;
+    static $curl = null;
+    $curl ??= curl_init();
+    curl_setopt_array($curl, [
+        CURLOPT_URL => $alamat . '../admin/' . $path,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_COOKIEFILE => '',
+        CURLOPT_TIMEOUT => 60,
+    ]);
+    if ($data === null) {
+        curl_setopt($curl, CURLOPT_HTTPGET, true);
+    } else {
+        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+    }
+    $isi = curl_exec($curl);
+    return [curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $isi];
+}
+
+function ujiAdmin()
+{
+    global $connection;
+    foreach (['konsumen.php', 'form_konsumen.php', 'laporan.php', 'export.php?jenis=excel'] as $halaman) {
+        cek("$halaman butuh login admin", str_contains(admin($halaman)[1], '<title>Login'));
+    }
+    preg_match('/name="token" value="(\w+)"/', admin('login.php')[1], $m);
+    $token = $m[1];
+    cek('admin berhasil login', str_contains(
+        admin('login.php', ['token' => $token, 'user_id' => 'admin', 'password' => 'admin123'])[1], '<h1>Dashboard'));
+
+    $u = 'uji_' . bin2hex(random_bytes(4));
+    $baru = ['nama' => '<b>uji</b> 🐟', 'no_hp' => '081200000000', 'alamat' => "Jl. O'Neil 1",
+        'user_id' => $u, 'password' => 'rahasia1'];
+    cek('form tanpa token ditolak', admin('form_konsumen.php', $baru)[0] === 403);
+    $baru['token'] = $token;
+    cek('isian konsumen salah ditolak', str_contains(admin('form_konsumen.php', ['no_hp' => 'abc'] + $baru)[1], 'Nomor HP harus'));
+    admin('form_konsumen.php', $baru);
+    $isi = admin("konsumen.php?cari=$u")[1];
+    cek('konsumen baru tampil sebagai teks', str_contains($isi, '&lt;b&gt;uji&lt;/b&gt; 🐟') && !str_contains($isi, '<b>uji'));
+    cek('username kembar ditolak di admin', str_contains(admin('form_konsumen.php', $baru)[1], 'Username sudah dipakai'));
+    cek('pencarian % tidak menampilkan semua', str_contains(admin('konsumen.php?cari=%25')[1], 'tidak ditemukan'));
+
+    [$s, $masuk] = panggil('POST', 'masuk.php', ['user_id' => $u, 'password' => 'rahasia1']);
+    cek('konsumen dari admin bisa masuk aplikasi', $s === 200);
+    $id = $connection->query("SELECT k.id FROM konsumen k JOIN user u ON u.id = k.id_user WHERE u.user_id = '$u'")->fetch_row()[0];
+    admin("form_konsumen.php?id=$id", ['nama' => 'Uji Ubah', 'password' => 'baru12345'] + $baru);
+    cek('ganti password oleh admin mengakhiri sesi lama', panggil('GET', 'profil.php', [], $masuk['token'])[0] === 401);
+    [$s, $masuk] = panggil('POST', 'masuk.php', ['user_id' => $u, 'password' => 'baru12345']);
+    cek('data konsumen berhasil diubah', $s === 200 && $masuk['nama'] === 'Uji Ubah');
+
+    ujiLaporan($id);
+    $isi = admin('konsumen.php', ['token' => $token, 'hapus' => $id])[1];
+    cek('konsumen dengan pesanan tidak bisa dihapus',
+        str_contains($isi, 'Konsumen ini punya riwayat pesanan sehingga tidak bisa dihapus'));
+    $connection->query("DELETE d FROM detailjual d JOIN jual j USING (order_id) WHERE j.id_konsumen = $id");
+    $connection->query("DELETE FROM jual WHERE id_konsumen = $id");
+    admin('konsumen.php', ['token' => $token, 'hapus' => $id]);
+    cek('konsumen tanpa pesanan bisa dihapus', panggil('POST', 'masuk.php', ['user_id' => $u, 'password' => 'baru12345'])[0] === 401);
+}
+
+function ujiLaporan($idKonsumen)
+{
+    global $connection;
+    require __DIR__ . '/../server/laporan.php';
+    // Tahun 2020 dipakai agar tidak tercampur pesanan asli
+    foreach ([['2020-01-01 00:30:00', 'lunas'], ['2020-01-01 23:59:30', 'lunas'],
+        ['2020-01-01 12:00:00', 'menunggu'], ['2020-01-02 00:00:00', 'lunas']] as $i => [$waktu, $status]) {
+        $order = 'UJI-' . bin2hex(random_bytes(6));
+        $connection->query("INSERT INTO jual (order_id, waktu, pembeli, tujuan, kurir, ongkir, total, metode, status, id_konsumen)
+            VALUES ('$order', '$waktu', '=1+1', 'Uji', 'Uji', 9000, 59000, 'transfer', '$status', $idKonsumen)");
+        $connection->query("INSERT INTO detailjual (order_id, kd_brg, nm_brg, harga, jumlah)
+            VALUES ('$order', 'B-0001', '=2+2', 25000, 2)");
+    }
+    $l = ambilLaporan($connection, '2020-01-01', '2020-01-01');
+    cek('tanggal akhir ikut dihitung', $l['ringkasan']['jumlah_pesanan'] === 2);
+    cek('ongkir tidak masuk penjualan', $l['ringkasan']['penjualan'] === 100000 && $l['ringkasan']['ongkir'] === 18000);
+    cek('total per produk benar', $l['per_produk'] === [['nm_brg' => '=2+2', 'jumlah' => 4, 'subtotal' => 100000]]);
+    cek('daftar pesanan sesuai ringkasan', count($l['pesanan']) === 2
+        && array_sum(array_column($l['pesanan'], 'total')) === 118000);
+    cek('global mencakup semua', ambilLaporan($connection, null, null)['ringkasan']['jumlah_pesanan'] >= 3);
+    cek('periode kosong bernilai nol', ambilLaporan($connection, '2019-01-01', '2019-01-31')['ringkasan']
+        === ['jumlah_pesanan' => 0, 'penjualan' => 0, 'ongkir' => 0]);
+
+    $periode = 'dari=2020-01-01&sampai=2020-01-01';
+    cek('halaman periodik menampilkan total', str_contains(admin("laporan.php?tab=periodik&$periode")[1], 'Rp. 100.000'));
+    foreach (['dari=2020-02-01&sampai=2020-01-01', 'dari=2020-02-31&sampai=2020-03-01', 'dari[]=1&sampai=x'] as $salah) {
+        cek("$salah ditolak", str_contains(admin("laporan.php?tab=periodik&$salah")[1], 'pesan gagal')
+            && admin("export.php?jenis=excel&$salah")[0] === 400);
+    }
+    [$s, $excel] = admin("export.php?jenis=excel&$periode");
+    cek('Excel terunduh', $s === 200 && str_starts_with($excel, 'PK'));
+    [$s, $pdf] = admin("export.php?jenis=pdf&$periode");
+    cek('PDF terunduh', $s === 200 && str_starts_with($pdf, '%PDF'));
+    // Disimpan untuk diperiksa isinya
+    if ($folder = getenv('SIMPAN_EXPORT')) {
+        file_put_contents("$folder/laporan.xlsx", $excel);
+        file_put_contents("$folder/laporan.pdf", $pdf);
+    }
+}
+
 // Menghapus semua akun berawalan uji_ beserta datanya
 function hapusDataUji($c)
 {
@@ -144,6 +247,7 @@ if ($lokal) {
     try {
         ujiAkun();
         ujiPesanan();
+        ujiAdmin();
     } finally {
         hapusDataUji($connection);
     }
