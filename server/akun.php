@@ -26,6 +26,14 @@ function cocokPassword($c, $user, $password)
     return $tersimpan !== '' && password_verify($password, $tersimpan);
 }
 
+// Di hosting baru admin belum punya password. Password pertamanya diambil dari ADMIN_PASSWORD
+// di .env, lalu disimpan ke database dan ADMIN_PASSWORD tidak berlaku lagi
+function passwordAwalCocok($user, $password, $awal)
+{
+    return $user['password'] === null && (int) $user['hak_akses'] === 1
+        && strlen($awal) >= 8 && hash_equals($awal, $password);
+}
+
 // Menyimpan pembeli baru di tabel user dan konsumen, mengembalikan id user.
 // Dipanggil di dalam transaksi agar tidak tersimpan separuh
 function buatAkun($c, $d)

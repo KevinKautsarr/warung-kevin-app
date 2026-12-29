@@ -130,6 +130,20 @@ function ujiGoogle()
     }
     cek('token salah tidak membuat akun', $jumlah() === $awal);
 
+    // Komentar # yang memuat tanda kutip tidak boleh merusak pembacaan .env
+    $isi = bacaEnv("# Contoh \"0812\" | (baru)\nKONTAK_HP=\"0812\"\r\n\nREKENING=\"Bank A 1#2|a.n. B\"\n");
+    cek('.env dengan komentar bertanda kutip terbaca', $isi === ['KONTAK_HP' => '0812', 'REKENING' => 'Bank A 1#2|a.n. B']);
+    cek('.env.example bisa dibaca', isset(bacaEnv(file_get_contents(__DIR__ . '/../server/.env.example'))['ADMIN_PASSWORD']));
+
+    // Password awal admin dari .env hanya berlaku selama admin belum punya password
+    $admin = ['password' => null, 'hak_akses' => 1];
+    cek('password awal admin diterima', passwordAwalCocok($admin, 'awal12345', 'awal12345'));
+    cek('password awal salah ditolak', !passwordAwalCocok($admin, 'lain12345', 'awal12345'));
+    cek('password awal kosong ditolak', !passwordAwalCocok($admin, '', ''));
+    cek('password awal pendek ditolak', !passwordAwalCocok($admin, 'admin', 'admin'));
+    cek('password awal tidak berlaku untuk pembeli', !passwordAwalCocok(['hak_akses' => 2] + $admin, 'awal12345', 'awal12345'));
+    cek('password awal tidak berlaku lagi setelah diganti', !passwordAwalCocok(['password' => 'x'] + $admin, 'awal12345', 'awal12345'));
+
     $sub = 'uji-' . bin2hex(random_bytes(6));
     $data = ['aud' => 'id-kita', 'iss' => 'https://accounts.google.com', 'exp' => (string) (time() + 600),
         'email_verified' => 'true', 'sub' => $sub, 'name' => 'Uji Google', 'email' => 'kevin@example.com'];

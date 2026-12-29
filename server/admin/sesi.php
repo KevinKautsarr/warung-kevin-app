@@ -1,6 +1,8 @@
 <?php
 // Fungsi bersama untuk halaman admin
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+// Di hosting, cookie login hanya dikirim lewat HTTPS
+$https = ($_SERVER['HTTPS'] ?? 'off') !== 'off' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
 session_start();
 require __DIR__ . '/../koneksi.php';
 

@@ -14,9 +14,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $userId = trim($_POST['user_id'] ?? '');
     $user = cariUser($connection, 'user_id', $userId);
     $terkunci = terkunci($connection, $userId);
+    $password = (string) ($_POST['password'] ?? '');
+    if (!$terkunci && $user && passwordAwalCocok($user, $password, env('ADMIN_PASSWORD'))) {
+        gantiPassword($connection, $user['id'], $password);
+        $user = cariUser($connection, 'user_id', $userId);
+    }
 
     if (!$terkunci && $user && (int) $user['hak_akses'] === 1
-        && cocokPassword($connection, $user, (string) ($_POST['password'] ?? ''))) {
+        && cocokPassword($connection, $user, $password)) {
         session_regenerate_id(true);
         $_SESSION['admin'] = $user['name'];
         header('Location: index.php');
