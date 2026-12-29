@@ -17,17 +17,14 @@ class MapsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Lokasi / Maps')),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+      body: IsiTengah(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: jarakHalaman(context),
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(24),
                 child: SizedBox(
-                  height: 300,
+                  height: 360,
                   child: FlutterMap(
                     options: const MapOptions(
                       initialCenter: LatLng(kLat, kLng),
@@ -45,7 +42,7 @@ class MapsPage extends StatelessWidget {
                             point: LatLng(kLat, kLng),
                             width: 48,
                             height: 48,
-                            child: Icon(Icons.location_on, color: AppColors.utama, size: 48),
+                            child: Icon(Icons.location_on_rounded, color: AppColors.utama, size: 48),
                           ),
                         ],
                       ),
@@ -58,17 +55,28 @@ class MapsPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const KartuPutih(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    JudulBagian('Warung Kevin'),
-                    Text('Bandungrejo, Mranggen, Demak'),
+                    IkonBulat(Icons.storefront_rounded),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Warung Kevin',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                          ),
+                          Text('Bandungrejo, Mranggen, Demak'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
               TombolUtama(
                 teks: 'Buka di Google Maps',
-                ikon: Icons.map,
+                ikon: Icons.map_rounded,
                 onTekan: () => bukaAtauBeriTahu(
                   context,
                   Uri.parse('https://www.google.com/maps/search/?api=1&query=$kLat,$kLng'),
@@ -77,7 +85,6 @@ class MapsPage extends StatelessWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }

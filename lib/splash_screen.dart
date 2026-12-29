@@ -21,9 +21,6 @@ class _SplashScreenState extends State<SplashScreen>
   late Animation<double> _logoFade;
   late Animation<double> _logoScale;
 
-  // Lingkaran berdenyut di belakang logo (opacity rendah, bolak-balik)
-  late Animation<double> _pulseScale;
-
   // Teks "Warung Kevin": fade dan geser naik 16px (Interval 0.4→0.8)
   late Animation<double> _nameFade;
   late Animation<Offset> _nameSlide;
@@ -70,11 +67,6 @@ class _SplashScreenState extends State<SplashScreen>
         parent: _controller,
         curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack),
       ),
-    );
-
-    // Denyut lingkaran di belakang logo (berjalan terus setelah controller)
-    _pulseScale = Tween<double>(begin: 1.0, end: 1.12).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
 
     // Teks sambutan
@@ -160,7 +152,7 @@ class _SplashScreenState extends State<SplashScreen>
     // Pra-muat gambar logo agar tidak berkedip saat pertama tampil
     if (!_imagePrecached) {
       _imagePrecached = true;
-      precacheImage(const AssetImage('assets/images/logo.png'), context)
+      precacheImage(const AssetImage('assets/images/ikan_api.png'), context)
           .catchError((e) {
         debugPrint('[SplashScreen] precacheImage gagal: $e');
       });
@@ -177,7 +169,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.latar, // Latar krem pasir
+      backgroundColor: AppColors.persik,
       body: SafeArea(
         child: Stack(
           children: [
@@ -193,31 +185,13 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        // Lingkaran lembut berdenyut di belakang logo
-                        ScaleTransition(
-                          scale: _pulseScale,
-                          child: Container(
-                            width: 220,
-                            height: 220,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  AppColors.utama.withAlpha(30),
-                                  AppColors.utama.withAlpha(0),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
                         // Logo dengan animasi fade + scale
                         FadeTransition(
                           opacity: _logoFade,
                           child: ScaleTransition(
                             scale: _logoScale,
                             child: Image.asset(
-                              'assets/images/logo.png',
+                              'assets/images/ikan_api.png',
                               width: 220,
                               // errorBuilder: tetap ada untuk fallback & debug
                               errorBuilder: (context, error, stackTrace) {
@@ -227,7 +201,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 return const Icon(
                                   Icons.restaurant,
                                   size: 100,
-                                  color: AppColors.sekunder,
+                                  color: AppColors.teksUtama,
                                 );
                               },
                             ),
@@ -245,9 +219,8 @@ class _SplashScreenState extends State<SplashScreen>
                     child: const Text(
                       'Selamat Datang di',
                       style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.sekunder,
-                        letterSpacing: 0.5,
+                        fontSize: 16,
+                        color: AppColors.teksUtama,
                       ),
                     ),
                   ),
@@ -262,10 +235,10 @@ class _SplashScreenState extends State<SplashScreen>
                       child: const Text(
                         'Warung Kevin',
                         style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.sekunder,
-                          letterSpacing: 1.2,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.teksUtama,
+                          letterSpacing: -0.5,
                         ),
                       ),
                     ),
@@ -279,9 +252,8 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Text(
                       'Ikan Bakar Segar',
                       style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.teksRedup,
-                        letterSpacing: 0.4,
+                        fontSize: 15,
+                        color: AppColors.teksUtama,
                       ),
                     ),
                   ),
@@ -320,8 +292,7 @@ class _SplashScreenState extends State<SplashScreen>
                       'v1.0',
                       style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.teksRedup,
-                        letterSpacing: 0.6,
+                        color: AppColors.teksUtama,
                       ),
                     ),
                   ],

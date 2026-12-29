@@ -25,6 +25,12 @@ void jawab(String isi, [int status = 200]) =>
 
 Future<void> bukaDashboard(WidgetTester tester, {int status = 200}) async {
   jawab(jsonProduk, status);
+  // Seukuran layar HP pada umumnya, kecuali tes sudah memilih ukuran sendiri
+  if (tester.view.physicalSize.width > 480) {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
   await tester.pumpWidget(MaterialApp(theme: temaWarung(), home: const DashboardPage()));
   await tester.pumpAndSettle();
 }
@@ -92,7 +98,7 @@ void main() {
     expect(detail.rect.height, lessThan(tester.getSize(find.byType(KartuProduk).first).height / 2));
     final layar = tester.getSize(find.byType(DashboardPage)).width;
     final batas = layar > 480 ? (layar + 480) / 2 : layar;
-    expect(tester.getRect(find.widgetWithText(ElevatedButton, 'Bayar')).right, closeTo(batas - 12, 1));
+    expect(tester.getRect(find.widgetWithText(ElevatedButton, 'Bayar')).right, closeTo(batas - 24, 1));
     semantik.dispose();
   });
 
@@ -126,6 +132,38 @@ void main() {
     ]) {
       expect(find.text(menu), findsOneWidget);
     }
+  });
+
+  testWidgets('Cari menu dan pilih kategori', (tester) async {
+    await bukaDashboard(tester);
+    await tester.enterText(find.byType(TextField), 'gurame');
+    await tester.pumpAndSettle();
+    expect(find.text('Gurame Bakar'), findsOneWidget);
+    expect(find.text('Nila Bakar Kecap'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'sate');
+    await tester.pumpAndSettle();
+    expect(find.text('Menu tidak ditemukan'), findsOneWidget);
+    await tester.tap(find.text('Tampilkan Semua'));
+    await tester.pumpAndSettle();
+    expect(find.byType(KartuProduk), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Gorengan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gorengan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada menu'), findsOneWidget);
+  });
+
+  testWidgets('Menu bawah: pesanan tidak hilang dan Kembali membuka Beranda', (tester) async {
+    await bukaDashboard(tester);
+    await tester.tap(find.byType(GambarProduk).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Akun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update User & Password'), findsOneWidget);
+    expect(find.text('Total (1 item)'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Total (1 item)'), findsOneWidget);
   });
 
   testWidgets('Tarik ke bawah memperbarui produk, harga, dan pesanan', (tester) async {

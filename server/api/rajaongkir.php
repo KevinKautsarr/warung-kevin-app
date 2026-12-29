@@ -1,5 +1,6 @@
 <?php
 require_once 'umum.php';
+require_once __DIR__ . '/../simpanan.php';
 
 // ID lokasi asal pengiriman: Bandungrejo, Mranggen, Demak
 const ASAL = 66566;
@@ -7,8 +8,20 @@ const KURIR = 'jne:sicepat:jnt';
 
 // Penghubung ke API RajaOngkir (Komerce). API key disimpan di server, bukan di aplikasi
 
+// Menjawab dari simpanan jika permintaan yang sama belum lewat $umur detik,
+// karena paket gratis RajaOngkir dibatasi per hari
+function rajaOngkir($alamat, $data = null, $umur = 86400)
+{
+    try {
+        return simpanan(__DIR__ . '/../simpanan', $alamat . json_encode($data), $umur,
+            fn() => tanyaRajaOngkir($alamat, $data));
+    } catch (RuntimeException $e) {
+        kirim(502, ['message' => $e->getMessage()]);
+    }
+}
+
 // Memanggil RajaOngkir, memakai POST jika ada $data
-function rajaOngkir($alamat, $data = null)
+function tanyaRajaOngkir($alamat, $data)
 {
     $file = __DIR__ . '/rajaongkir_key.php';
     $key = is_file($file) ? require $file : '';
@@ -30,7 +43,7 @@ function rajaOngkir($alamat, $data = null)
     curl_close($curl);
 
     if ($jawaban === false) {
-        kirim(502, ['message' => 'Tidak dapat terhubung ke RajaOngkir']);
+        throw new RuntimeException('Tidak dapat terhubung ke RajaOngkir');
     }
     $hasil = json_decode($jawaban, true);
     // RajaOngkir menjawab 404 jika lokasi atau layanan tidak ditemukan
@@ -38,7 +51,7 @@ function rajaOngkir($alamat, $data = null)
         return [];
     }
     if ($status !== 200) {
-        kirim(502, ['message' => 'RajaOngkir: ' . ($hasil['meta']['message'] ?? "HTTP $status")]);
+        throw new RuntimeException('RajaOngkir: ' . ($hasil['meta']['message'] ?? "HTTP $status"));
     }
     return $hasil['data'] ?? [];
 }

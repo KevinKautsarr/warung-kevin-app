@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'akun_api.dart';
-import 'app_colors.dart';
 import 'komponen.dart';
 import 'server.dart';
 
@@ -116,18 +115,6 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
     }
   }
 
-  Widget _judul(String teks) => Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Text(
-          teks,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.sekunder,
-          ),
-        ),
-      );
-
   Widget _isiForm() {
     return Form(
       key: _form,
@@ -136,7 +123,7 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
         children: [
           if (_pesan != null)
             KotakPesan(_pesan!, status: _pesan == widget.pesan ? 'dicek' : 'gagal'),
-          _judul('Username dan Password'),
+          const JudulBagian('Username dan password'),
           KolomIsian(
             controller: _user,
             label: 'Username',
@@ -167,8 +154,8 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
                 : 'Boleh dikosongkan, Anda masuk dengan Google',
             periksa: (nilai) => nilai.isEmpty ? null : periksaPassword(nilai),
           ),
-          const SizedBox(height: 8),
-          _judul('Data Pengiriman'),
+          const SizedBox(height: 16),
+          const JudulBagian('Data pengiriman'),
           KolomIsian(
             controller: _nama,
             label: 'Nama Lengkap',
@@ -208,29 +195,18 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
       appBar: AppBar(title: const Text('Update User & Password')),
       body: _gagalMuat != null
           ? KeadaanKosong(
-              ikon: Icons.cloud_off,
+              ikon: Icons.cloud_off_rounded,
               judul: 'Data akun gagal dimuat',
               pesan: _gagalMuat!,
               tombol: 'Coba Lagi',
               onTekan: _muat,
             )
-          : Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: _profil == null
-                      ? const Column(children: [Kerangka(tinggi: 200), Kerangka(tinggi: 200)])
-                      : Card(
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: _isiForm(),
-                          ),
-                        ),
-                ),
+          : IsiTengah(
+              child: SingleChildScrollView(
+                padding: jarakHalaman(context),
+                child: _profil == null
+                    ? const Column(children: [Kerangka(tinggi: 260), Kerangka(tinggi: 260)])
+                    : KartuPutih(child: _isiForm()),
               ),
             ),
     );

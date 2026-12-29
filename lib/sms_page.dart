@@ -36,9 +36,9 @@ class _SmsPageState extends State<SmsPage> {
       isi: (kontak) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Kirim SMS ke Warung Kevin', textAlign: TextAlign.center),
+          const JudulBagian('Kirim SMS ke Warung Kevin'),
           TeksSalin(teks: kontak.nomorRapi, disalin: '+${kontak.nomor}', nama: 'nomor'),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: _pesan,
             minLines: 3,
@@ -56,7 +56,7 @@ class _SmsPageState extends State<SmsPage> {
           const SizedBox(height: 8),
           TombolUtama(
             teks: 'Buka Aplikasi SMS',
-            ikon: Icons.sms,
+            ikon: Icons.sms_rounded,
             onTekan: () => _kirim(kontak.nomor),
           ),
           const SizedBox(height: 8),

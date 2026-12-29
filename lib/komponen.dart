@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'tema.dart';
 
 // Isi tombol: ikon dan teks, atau lingkaran memuat saat sibuk
-Widget _isiTombol(String teks, IconData? ikon, bool sibuk) => Row(
+Widget _isiTombol(String teks, Widget? ikon, bool sibuk) => Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -11,8 +12,8 @@ Widget _isiTombol(String teks, IconData? ikon, bool sibuk) => Row(
             dimension: 18,
             child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teksRedup),
           )
-        else if (ikon != null)
-          Icon(ikon, size: 20),
+        else
+          ?ikon,
         if (sibuk || ikon != null) const SizedBox(width: 8),
         Flexible(child: Text(teks, textAlign: TextAlign.center)),
       ],
@@ -36,7 +37,7 @@ class TombolUtama extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ElevatedButton(
         onPressed: sibuk ? null : onTekan,
-        child: _isiTombol(teks, ikon, sibuk),
+        child: _isiTombol(teks, ikon == null ? null : Icon(ikon, size: 20), sibuk),
       );
 }
 
@@ -44,6 +45,8 @@ class TombolUtama extends StatelessWidget {
 class TombolGaris extends StatelessWidget {
   final String teks;
   final IconData? ikon;
+  // Pengganti ikon, misalnya logo Google
+  final Widget? gambar;
   final VoidCallback? onTekan;
   final bool sibuk;
 
@@ -51,6 +54,7 @@ class TombolGaris extends StatelessWidget {
     super.key,
     required this.teks,
     this.ikon,
+    this.gambar,
     this.onTekan,
     this.sibuk = false,
   });
@@ -58,7 +62,7 @@ class TombolGaris extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OutlinedButton(
         onPressed: sibuk ? null : onTekan,
-        child: _isiTombol(teks, ikon, sibuk),
+        child: _isiTombol(teks, ikon == null ? gambar : Icon(ikon, size: 20), sibuk),
       );
 }
 
@@ -87,25 +91,21 @@ class KeadaanKosong extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(ikon, size: 64, color: AppColors.sekunder),
-            const SizedBox(height: 16),
+            IkonBulat(ikon, ukuran: 104),
+            const SizedBox(height: 20),
             Text(
               judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.sekunder,
-              ),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
               pesan,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.teksUtama),
+              style: const TextStyle(color: AppColors.teksRedup),
             ),
             if (tombol != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               TombolUtama(teks: tombol!, onTekan: onTekan),
             ],
           ],
@@ -126,8 +126,8 @@ class Kerangka extends StatelessWidget {
         height: tinggi,
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFE9E1D2),
-          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFFE9E6ED),
+          borderRadius: BorderRadius.circular(24),
         ),
       );
 }
@@ -135,9 +135,16 @@ class Kerangka extends StatelessWidget {
 // Pasangan warna latar dan teks untuk status pesanan
 (Color, Color) warnaStatus(String status) => switch (status) {
       'lunas' => (const Color(0xFFD9F2E1), const Color(0xFF14532D)),
-      'dicek' => (const Color(0xFFDCEBF7), AppColors.sekunder),
+      'dicek' => (const Color(0xFFDDEBFA), const Color(0xFF123F6B)),
       'ditolak' || 'gagal' => (const Color(0xFFFBE0DD), const Color(0xFF8C1D18)),
       _ => (const Color(0xFFFFE9B0), const Color(0xFF5C3D00)),
+    };
+
+IconData ikonStatus(String status) => switch (status) {
+      'lunas' => Icons.check_rounded,
+      'dicek' => Icons.manage_search_rounded,
+      'ditolak' || 'gagal' => Icons.close_rounded,
+      _ => Icons.schedule_rounded,
     };
 
 // Lencana status, selalu ditulis dengan kata dan tidak hanya warna
@@ -228,7 +235,7 @@ class _KolomIsianState extends State<KolomIsian> {
           suffixIcon: widget.sandi
               ? IconButton(
                   tooltip: _tersembunyi ? 'Tampilkan password' : 'Sembunyikan password',
-                  icon: Icon(_tersembunyi ? Icons.visibility_off : Icons.visibility),
+                  icon: Icon(_tersembunyi ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                   onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
                 )
               : null,
@@ -256,8 +263,9 @@ class KotakPesan extends StatelessWidget {
 
   // Menentukan warnanya, sama dengan warna status pesanan
   final String status;
+  final double jarakBawah;
 
-  const KotakPesan(this.pesan, {super.key, this.status = 'gagal'});
+  const KotakPesan(this.pesan, {super.key, this.status = 'gagal', this.jarakBawah = 16});
 
   @override
   Widget build(BuildContext context) {
@@ -265,11 +273,12 @@ class KotakPesan extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(12),
-        margin: const EdgeInsets.only(bottom: 16),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        margin: EdgeInsets.only(bottom: jarakBawah),
         decoration: BoxDecoration(
           color: latar,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Text(pesan, style: TextStyle(color: teks)),
       ),
@@ -277,7 +286,7 @@ class KotakPesan extends StatelessWidget {
   }
 }
 
-// Judul kecil untuk setiap bagian halaman
+// Judul untuk setiap bagian halaman
 class JudulBagian extends StatelessWidget {
   final String teks;
 
@@ -285,15 +294,31 @@ class JudulBagian extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          teks,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.sekunder,
-          ),
-        ),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(teks, style: Theme.of(context).textTheme.titleMedium),
+      );
+}
+
+// Ikon di dalam lingkaran lembut
+class IkonBulat extends StatelessWidget {
+  final IconData ikon;
+  final double ukuran;
+  final Color latar;
+  final Color warna;
+
+  const IkonBulat(
+    this.ikon, {
+    super.key,
+    this.ukuran = 44,
+    this.latar = AppColors.utamaLembut,
+    this.warna = AppColors.utama,
+  });
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+        radius: ukuran / 2,
+        backgroundColor: latar,
+        child: Icon(ikon, size: ukuran / 2, color: warna),
       );
 }
 
@@ -318,13 +343,13 @@ class BarisTerpilih extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(ikon, color: AppColors.sekunder),
+        IkonBulat(ikon),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(judul, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(judul, style: const TextStyle(fontWeight: FontWeight.w700)),
               if (keterangan != null) Text(keterangan!),
             ],
           ),
@@ -338,6 +363,43 @@ class BarisTerpilih extends StatelessWidget {
   }
 }
 
+// Satu pilihan dalam RadioGroup, yang dipilih diberi warna
+class KotakPilihan<T> extends StatelessWidget {
+  final T nilai;
+  final bool terpilih;
+  final String judul;
+  final String keterangan;
+  final String? kanan;
+
+  const KotakPilihan({
+    super.key,
+    required this.nilai,
+    required this.terpilih,
+    required this.judul,
+    required this.keterangan,
+    this.kanan,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: RadioListTile<T>(
+          value: nilai,
+          contentPadding: const EdgeInsets.fromLTRB(4, 2, 14, 2),
+          tileColor: terpilih ? AppColors.utamaLembut : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: terpilih ? AppColors.utama : AppColors.garis),
+          ),
+          title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(keterangan),
+          secondary: kanan == null
+              ? null
+              : Text(kanan!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        ),
+      );
+}
+
 // Kartu putih pembungkus isi halaman
 class KartuPutih extends StatelessWidget {
   final Widget child;
@@ -347,8 +409,56 @@ class KartuPutih extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
         margin: const EdgeInsets.only(bottom: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
+        child: Padding(padding: const EdgeInsets.all(20), child: child),
+      );
+}
+
+// Membatasi lebar isi agar tetap rapi di layar lebar
+class IsiTengah extends StatelessWidget {
+  final Widget child;
+
+  const IsiTengah({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: child,
+        ),
+      );
+}
+
+// Jarak isi halaman dari tepi, bagian bawahnya bebas dari menu dan bar HP
+EdgeInsets jarakHalaman(BuildContext context) =>
+    EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.paddingOf(context).bottom);
+
+// Lembar putih di bawah layar untuk tindakan utama halaman
+class BarBawah extends StatelessWidget {
+  final Widget child;
+
+  const BarBawah({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: bayangan,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: child,
+              ),
+            ),
+          ),
+        ),
       );
 }
 

@@ -284,10 +284,46 @@ function hapusDataUji($c)
     $c->query("DELETE FROM gagal_masuk WHERE user_id LIKE 'uji\\_%'");
 }
 
+// Jawaban RajaOngkir disimpan agar kuota hariannya tidak cepat habis
+function ujiSimpanan()
+{
+    require_once __DIR__ . '/../server/simpanan.php';
+    $folder = sys_get_temp_dir() . '/uji_simpanan_' . bin2hex(random_bytes(4));
+    $panggilan = 0;
+    $ambil = function () use (&$panggilan) {
+        return ['ke' => ++$panggilan];
+    };
+    $rusak = function () {
+        throw new RuntimeException('kuota habis');
+    };
+    $gagal = function ($kunci) use ($folder, $rusak) {
+        try {
+            simpanan($folder, $kunci, 3600, $rusak);
+            return false;
+        } catch (RuntimeException $e) {
+            return $e->getMessage() === 'kuota habis';
+        }
+    };
+    cek('permintaan pertama diambil', simpanan($folder, 'a', 3600, $ambil) === ['ke' => 1]);
+    cek('permintaan sama memakai simpanan', simpanan($folder, 'a', 3600, $ambil) === ['ke' => 1] && $panggilan === 1);
+    cek('permintaan lain tetap diambil', simpanan($folder, 'b', 3600, $ambil) === ['ke' => 2]);
+    touch(glob("$folder/*.json")[0], time() - 7200);
+    touch(glob("$folder/*.json")[1], time() - 7200);
+    clearstatcache();
+    cek('simpanan lama dipakai saat RajaOngkir gagal', simpanan($folder, 'a', 3600, $rusak) === ['ke' => 1]);
+    cek('simpanan lama diperbarui', simpanan($folder, 'a', 3600, $ambil) === ['ke' => 3]);
+    cek('tanpa simpanan kesalahannya diteruskan', $gagal('c'));
+    cek('jawaban kosong tidak disimpan', simpanan($folder, 'd', 3600, fn() => []) === [] && $gagal('d'));
+    array_map('unlink', glob("$folder/*"));
+    rmdir($folder);
+}
+
 [$s, $isi] = panggil('GET', 'produk.php');
 cek('produk terbaca', $s === 200 && count($isi ?? []) >= 8 && isset($isi[0]['kd_brg']));
 cek('.env tidak bisa dibuka', panggil('GET', '../.env')[0] === 403);
 cek('folder bukti tidak bisa dibuka', panggil('GET', '../bukti/')[0] === 403);
+
+cek('folder simpanan tidak bisa dibuka', panggil('GET', '../simpanan/')[0] === 403);
 
 cek('profil tanpa token ditolak', panggil('GET', 'profil.php')[0] === 401);
 cek('pesan tanpa token ditolak', panggil('POST', 'pesan.php')[0] === 401);
@@ -298,6 +334,7 @@ cek('token palsu ditolak', panggil('GET', 'profil.php', [], str_repeat('a', 64))
 if ($lokal) {
     require __DIR__ . '/../server/koneksi.php';
     try {
+        ujiSimpanan();
         ujiAkun();
         ujiPesanan();
         ujiAdmin();

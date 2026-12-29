@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'gambar_produk.dart';
 import 'product.dart';
+import 'tema.dart';
 
 // Tombol - jumlah +, setiap tombol punya area sentuh 48 dp
 class PengaturJumlah extends StatelessWidget {
@@ -21,37 +22,47 @@ class PengaturJumlah extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      elevation: 2,
-      borderRadius: BorderRadius.circular(24),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Saat belum dipesan, hanya tombol + yang tampil
-          if (jumlah > 0) ...[
-            IconButton(
-              tooltip: 'Kurangi $nama',
-              icon: const Icon(Icons.remove),
-              color: AppColors.utama,
-              onPressed: onKurang,
-            ),
-            Text(
-              '$jumlah',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+    final dipesan = jumlah > 0;
+    final diam = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: diam ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      // Berubah kuning begitu produknya dipesan
+      decoration: BoxDecoration(
+        color: dipesan ? AppColors.aksen : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: bayangan,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Saat belum dipesan, hanya tombol + yang tampil
+            if (dipesan) ...[
+              IconButton(
+                tooltip: 'Kurangi $nama',
+                icon: const Icon(Icons.remove_rounded),
                 color: AppColors.teksUtama,
+                onPressed: onKurang,
               ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 18),
+                child: Text(
+                  '$jumlah',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+            IconButton(
+              tooltip: 'Tambah $nama',
+              icon: const Icon(Icons.add_rounded),
+              color: dipesan ? AppColors.teksUtama : AppColors.utama,
+              onPressed: onTambah,
             ),
           ],
-          IconButton(
-            tooltip: 'Tambah $nama',
-            icon: const Icon(Icons.add),
-            color: AppColors.utama,
-            onPressed: onTambah,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -74,17 +85,19 @@ class KartuProduk extends StatelessWidget {
     required this.onDetail,
   });
 
-  static const double _rasioFoto = 1.25;
+  static const double _rasioFoto = 1.12;
+  static const double _tepi = 8;
 
   // Tinggi nama dua baris, ikut membesar jika huruf di HP dibesarkan
   static double _tinggiNama(BuildContext context) =>
-      max(48, MediaQuery.textScalerOf(context).scale(14) * 2.9 + 8);
+      max(48, MediaQuery.textScalerOf(context).scale(14) * 2.7 + 10);
 
   static double tinggi(BuildContext context, double lebar) =>
-      lebar / _rasioFoto +
+      _tepi +
+      (lebar - 2 * _tepi) / _rasioFoto +
       _tinggiNama(context) +
-      MediaQuery.textScalerOf(context).scale(14) * 1.5 +
-      24;
+      MediaQuery.textScalerOf(context).scale(16) * 1.5 +
+      14;
 
   @override
   Widget build(BuildContext context) {
@@ -93,39 +106,47 @@ class KartuProduk extends StatelessWidget {
       semanticContainer: false,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            children: [
-              // Pembaca layar memakai tombol +, jadi gambarnya tidak dibacakan dua kali
-              ExcludeSemantics(
-                child: InkWell(
-                  onTap: onTambah,
-                  child: AspectRatio(
-                    aspectRatio: _rasioFoto,
-                    child: GambarProduk(gambar: produk.gambar),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_tepi, _tepi, _tepi, 0),
+            child: Stack(
+              children: [
+                // Pembaca layar memakai tombol +, jadi gambarnya tidak dibacakan dua kali
+                ExcludeSemantics(
+                  child: InkWell(
+                    onTap: onTambah,
+                    child: AspectRatio(
+                      aspectRatio: _rasioFoto,
+                      child: Hero(
+                        tag: 'foto-${produk.kode}',
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: GambarProduk(gambar: produk.gambar, kategori: produk.kategori),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                right: 6,
-                bottom: 6,
-                child: PengaturJumlah(
-                  nama: produk.nama,
-                  jumlah: jumlah,
-                  onTambah: onTambah,
-                  onKurang: onKurang,
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: PengaturJumlah(
+                    nama: produk.nama,
+                    jumlah: jumlah,
+                    onTambah: onTambah,
+                    onKurang: onKurang,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           InkWell(
             onTap: onDetail,
             child: Container(
               height: _tinggiNama(context),
-              padding: const EdgeInsets.only(left: 12, right: 4),
+              padding: const EdgeInsets.only(left: 14, right: 8),
               child: Row(
                 children: [
                   Expanded(
@@ -133,35 +154,22 @@ class KartuProduk extends StatelessWidget {
                       produk.nama,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.sekunder,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w600, height: 1.3),
                     ),
                   ),
-                  const Icon(Icons.chevron_right, color: AppColors.sekunder),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.teksRedup),
                 ],
               ),
             ),
           ),
-          Container(
-            margin: const EdgeInsets.only(left: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.aksen,
-              borderRadius: BorderRadius.circular(8),
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             // Harga yang panjang mengecil, tidak turun ke baris kedua
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 formatRupiah(produk.harga),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.teksUtama,
-                ),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
             ),
           ),

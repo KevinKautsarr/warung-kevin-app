@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'akun_api.dart';
 import 'app_colors.dart';
+import 'gambar_produk.dart';
 import 'komponen.dart';
 import 'ongkir_api.dart';
 import 'pesanan_api.dart';
@@ -16,11 +17,14 @@ import 'status_pesanan_page.dart';
 class PaymentPage extends StatefulWidget {
   final int total;
   final List<ItemRiwayat> pesanan;
+  // Alamat foto per kode produk
+  final Map<String, String> gambar;
 
   const PaymentPage({
     super.key,
     required this.total,
     this.pesanan = const [],
+    this.gambar = const {},
   });
 
   @override
@@ -156,32 +160,81 @@ class _PaymentPageState extends State<PaymentPage> {
         children: [
           Row(
             children: [
-              const Expanded(child: JudulBagian('Pesanan')),
-              TextButton(onPressed: _hapusPesanan, child: const Text('Hapus')),
+              Expanded(
+                child: Text('Pesanan', style: Theme.of(context).textTheme.titleMedium),
+              ),
+              TextButton.icon(
+                onPressed: _hapusPesanan,
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                label: const Text('Hapus'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.bahaya,
+                  backgroundColor: AppColors.bahayaLembut,
+                ),
+              ),
             ],
           ),
+          const SizedBox(height: 8),
           for (final item in widget.pesanan)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: Text('${item.jumlah} x ${item.nama}')),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: SizedBox.square(
+                      dimension: 60,
+                      child: GambarProduk(
+                        gambar: widget.gambar[item.kode] ?? '',
+                        ukuranIkon: 26,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.nama, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          '${item.jumlah} x ${formatRupiah(item.harga)}',
+                          style: const TextStyle(color: AppColors.teksRedup),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(width: 12),
-                  Text(formatRupiah(item.subtotal)),
+                  Text(
+                    formatRupiah(item.subtotal),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
             ),
-          if (_ongkir != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  const Expanded(child: Text('Ongkos kirim')),
-                  Text(formatRupiah(_ongkir!.biaya)),
-                ],
-              ),
-            ),
+        ],
+      ),
+    );
+  }
+
+  // Rincian biaya, totalnya selalu tampil di bar bawah
+  Widget _bagianRingkasan() {
+    Widget baris(String kiri, String kanan) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(kiri, style: const TextStyle(color: AppColors.teksRedup))),
+              const SizedBox(width: 12),
+              Text(kanan, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ),
+        );
+    return KartuPutih(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const JudulBagian('Ringkasan pesanan'),
+          baris('Subtotal', formatRupiah(widget.total)),
+          baris('Ongkos kirim', formatRupiah(_ongkir!.biaya)),
         ],
       ),
     );
@@ -194,11 +247,26 @@ class _PaymentPageState extends State<PaymentPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (profil != null) ...[
-            Text(
-              '${profil.nama}, ${profil.noHp}\n${profil.alamat}',
-              style: const TextStyle(color: AppColors.teksRedup),
+            const JudulBagian('Penerima'),
+            Row(
+              children: [
+                const IkonBulat(Icons.person_rounded),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${profil.nama}, ${profil.noHp}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(profil.alamat, style: const TextStyle(color: AppColors.teksRedup)),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
           ],
           PilihOngkir(berat: _berat, onDipilih: _ongkirDipilih),
         ],
@@ -211,21 +279,18 @@ class _PaymentPageState extends State<PaymentPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const JudulBagian('3. Metode bayar'),
+          const JudulBagian('Metode bayar'),
           RadioGroup<MetodeBayar>(
             groupValue: _metode,
             onChanged: (metode) => setState(() => _metode = metode!),
             child: Column(
               children: [
                 for (final metode in MetodeBayar.values)
-                  RadioListTile<MetodeBayar>(
-                    value: metode,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      metode.nama,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(metode.keterangan),
+                  KotakPilihan(
+                    nilai: metode,
+                    terpilih: metode == _metode,
+                    judul: metode.nama,
+                    keterangan: metode.keterangan,
                   ),
               ],
             ),
@@ -251,7 +316,7 @@ class _PaymentPageState extends State<PaymentPage> {
         onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(
           labelText: 'Jumlah uang',
-          prefixIcon: Icon(Icons.payments),
+          prefixIcon: Icon(Icons.payments_outlined),
         ),
       ),
       const SizedBox(height: 8),
@@ -288,64 +353,55 @@ class _PaymentPageState extends State<PaymentPage> {
 
   // Total dan tombol selalu terlihat di bawah layar
   Widget _barBawah() {
-    return Material(
-      color: Colors.white,
-      elevation: 8,
-      child: SafeArea(
-        child: Align(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return BarBawah(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_kurang != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
                 children: [
-                  if (_kurang != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _kurang!,
-                        style: const TextStyle(color: AppColors.teksRedup),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_ongkir == null ? 'Total belum ongkir' : 'Total'),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                formatRupiah(_totalBayar),
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.sekunder,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: TombolUtama(
-                          teks: 'Buat Pesanan',
-                          sibuk: _sibuk,
-                          onTekan: _kurang == null ? _buatPesanan : null,
-                        ),
-                      ),
-                    ],
+                  const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.utama),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(_kurang!, style: const TextStyle(color: AppColors.teksRedup)),
                   ),
                 ],
               ),
             ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _ongkir == null ? 'Total belum ongkir' : 'Total',
+                      style: const TextStyle(color: AppColors.teksRedup),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatRupiah(_totalBayar),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: TombolUtama(
+                  teks: 'Buat Pesanan',
+                  sibuk: _sibuk,
+                  onTekan: _kurang == null ? _buatPesanan : null,
+                ),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -358,21 +414,18 @@ class _PaymentPageState extends State<PaymentPage> {
       child: Scaffold(
         appBar: AppBar(title: const Text('Pembayaran')),
         bottomNavigationBar: _barBawah(),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: AbsorbPointer(
-              absorbing: _sibuk,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    _bagianPesanan(),
-                    _bagianPengiriman(),
-                    _bagianMetode(),
-                  ],
-                ),
+        body: IsiTengah(
+          child: AbsorbPointer(
+            absorbing: _sibuk,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Column(
+                children: [
+                  _bagianPesanan(),
+                  _bagianPengiriman(),
+                  _bagianMetode(),
+                  if (_ongkir != null) _bagianRingkasan(),
+                ],
               ),
             ),
           ),

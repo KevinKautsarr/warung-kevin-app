@@ -1,29 +1,39 @@
 import 'package:flutter/material.dart';
 
-// Definisi palet warna tema "Bara & Laut" untuk seluruh halaman aplikasi
+// Palet warna seluruh halaman aplikasi
 class AppColors {
-  // Utama: Oranye Bara tua (AppBar, tombol utama), cukup gelap untuk teks putih
-  static const Color utama = Color(0xFFC2410C);
+  // Utama: Oranye Bara (tombol utama, pilihan aktif), cukup gelap untuk teks putih
+  static const Color utama = Color(0xFFCC3D00);
 
-  // Bara: Oranye terang untuk hiasan besar tanpa teks
-  static const Color bara = Color(0xFFE8590C);
+  // Utama Tua: teks oranye di atas latar lembut
+  static const Color utamaTua = Color(0xFFA63100);
 
-  // Sekunder: Biru Laut (judul, ikon, teks penting)
-  static const Color sekunder = Color(0xFF0B3C5D);
+  // Utama Lembut: latar ikon dan pilihan aktif
+  static const Color utamaLembut = Color(0xFFFFEBE1);
 
-  // Latar: Krem Pasir (latar belakang semua halaman)
-  static const Color latar = Color(0xFFFFF4E0);
+  // Persik: latar banner, halaman masuk, dan splash
+  static const Color persik = Color(0xFFFFDECB);
 
-  // Aksen: Kuning Lemon (bar Total, label harga)
-  static const Color aksen = Color(0xFFF2B632);
+  // Latar: abu sangat muda untuk semua halaman
+  static const Color latar = Color(0xFFF6F5F8);
 
-  // Teks Utama: Arang (teks body dan teks kontras)
-  static const Color teksUtama = Color(0xFF1F2933);
+  // Gelap: bar total yang mengambang
+  static const Color gelap = Color(0xFF231F2A);
+  static const Color teksDiGelap = Color(0xFFD5D0DD);
+
+  // Aksen: Kuning Lemon (jumlah pesanan, total di struk)
+  static const Color aksen = Color(0xFFFFC94A);
+
+  // Teks Utama: judul dan isi
+  static const Color teksUtama = Color(0xFF231F2A);
 
   // Teks Redup: keterangan kecil
-  static const Color teksRedup = Color(0xFF5B6470);
+  static const Color teksRedup = Color(0xFF66616F);
 
-  // Bahaya: pesan kesalahan
+  // Garis: tepi kolom isian dan pemisah
+  static const Color garis = Color(0xFFDDD9E3);
+
+  // Bahaya: pesan kesalahan dan tombol hapus
   static const Color bahaya = Color(0xFFB3261E);
+  static const Color bahayaLembut = Color(0xFFFDE7E4);
 }
-

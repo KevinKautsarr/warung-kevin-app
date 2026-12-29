@@ -105,15 +105,17 @@ class _PilihOngkirState extends State<PilihOngkir> {
             decoration: const InputDecoration(
               labelText: 'Kelurahan/Kecamatan Tujuan',
               helperText: 'Ketik minimal 3 huruf lalu pilih dari daftar',
-              prefixIcon: Icon(Icons.location_on),
+              prefixIcon: Icon(Icons.location_on_outlined),
             ),
           ),
         ),
         optionsViewBuilder: (context, onSelected, daftar) => Align(
           alignment: Alignment.topLeft,
           child: Material(
-            elevation: 4,
+            elevation: 6,
             color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: 220,
@@ -142,18 +144,18 @@ class _PilihOngkirState extends State<PilihOngkir> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const JudulBagian('1. Kirim ke'),
+        const JudulBagian('Kirim ke'),
         if (_tujuan == null)
           _kolomCari()
         else
           BarisTerpilih(
-            ikon: Icons.location_on,
+            ikon: Icons.location_on_rounded,
             judul: _tujuan!.label,
             namaTombol: 'Ubah tujuan',
             onUbah: _ubahTujuan,
           ),
-        const SizedBox(height: 20),
-        const JudulBagian('2. Kurir'),
+        const SizedBox(height: 24),
+        const JudulBagian('Kurir'),
         if (_tujuan == null)
           const Text(
             'Pilih tujuan dulu untuk melihat ongkir',
@@ -176,7 +178,7 @@ class _PilihOngkirState extends State<PilihOngkir> {
           ),
         if (_ongkir != null)
           BarisTerpilih(
-            ikon: Icons.local_shipping,
+            ikon: Icons.local_shipping_rounded,
             judul: _ongkir!.nama,
             keterangan: formatRupiah(_ongkir!.biaya),
             namaTombol: 'Ubah kurir',
@@ -189,23 +191,14 @@ class _PilihOngkirState extends State<PilihOngkir> {
             child: Column(
               children: [
                 for (final ongkir in _pilihan)
-                  RadioListTile<Ongkir>(
-                    value: ongkir,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      ongkir.nama,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(ongkir.estimasi.isEmpty
+                  KotakPilihan(
+                    nilai: ongkir,
+                    terpilih: ongkir == _ongkir,
+                    judul: ongkir.nama,
+                    keterangan: ongkir.estimasi.isEmpty
                         ? 'Estimasi tidak tersedia'
-                        : 'Estimasi ${ongkir.estimasi}'),
-                    secondary: Text(
-                      formatRupiah(ongkir.biaya),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.sekunder,
-                      ),
-                    ),
+                        : 'Estimasi ${ongkir.estimasi}',
+                    kanan: formatRupiah(ongkir.biaya),
                   ),
               ],
             ),

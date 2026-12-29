@@ -61,3 +61,7 @@ rajaongkir_key.php
 # Bukti bayar pembeli
 server/bukti/*
 !server/bukti/.htaccess
+
+# Simpanan jawaban RajaOngkir
+server/simpanan/*
+!server/simpanan/.htaccess

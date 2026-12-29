@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'akun_api.dart';
 import 'app_colors.dart';
 import 'dashboard_page.dart';
 import 'google_akun.dart';
 import 'komponen.dart';
+import 'logo_google.dart';
 import 'server.dart';
 import 'tombol_google.dart' if (dart.library.js_interop) 'tombol_google_web.dart';
 import 'update_user_page.dart';
@@ -137,34 +139,24 @@ class _LoginPageState extends State<LoginPage> {
         _pesan = pesan;
       });
 
+  // Nama warung dan gambar ikan di bagian atas
   Widget _kepala() {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 16, 16, 56),
-      decoration: const BoxDecoration(
-        color: AppColors.utama,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-      ),
-      child: Column(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 20, 16, 20),
+      child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Image.asset(
-              'assets/images/logo_icon.png',
-              width: 80,
-              height: 80,
-              excludeFromSemantics: true,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Warung Kevin', style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 4),
+                const Text('Ikan bakar dan minuman segar', style: TextStyle(fontSize: 16)),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Warung Kevin',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-          const Text(
-            'Ikan Bakar & Minuman Segar',
-            style: TextStyle(color: Colors.white),
-          ),
+          const SizedBox(width: 12),
+          Image.asset('assets/images/ikan_api.png', width: 148, excludeFromSemantics: true),
         ],
       ),
     );
@@ -179,19 +171,13 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Text(
               _daftar ? 'Buat Akun Baru' : 'Selamat Datang',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.sekunder,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 4),
             Text(
               _daftar
                   ? 'Nomor HP dan alamat dipakai untuk pengiriman'
                   : 'Masuk untuk memesan dan melihat riwayat',
-              textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.teksRedup),
             ),
             const SizedBox(height: 20),
@@ -271,7 +257,7 @@ class _LoginPageState extends State<LoginPage> {
             else
               TombolGaris(
                 teks: 'Masuk dengan Google',
-                ikon: Icons.g_mobiledata,
+                gambar: const LogoGoogle(),
                 onTekan: _sibuk ? null : _tekanGoogle,
               ),
             const SizedBox(height: 8),
@@ -287,27 +273,29 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            _kepala(),
-            // Kartu form menimpa bagian bawah kepala
-            Transform.translate(
-              offset: const Offset(0, -36),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Card(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-                    child: _isiForm(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SingleChildScrollView(
+          child: ColoredBox(
+            color: AppColors.persik,
+            child: Column(
+              children: [
+                IsiTengah(child: _kepala()),
+                Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
                   ),
+                  padding: EdgeInsets.fromLTRB(
+                      24, 28, 24, 16 + MediaQuery.paddingOf(context).bottom),
+                  child: IsiTengah(child: _isiForm()),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

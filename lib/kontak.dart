@@ -75,23 +75,24 @@ class TeksSalin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: AppColors.utamaLembut,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
           child: Text(
             teks,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.sekunder,
-            ),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
         IconButton(
           tooltip: 'Salin $nama',
-          icon: const Icon(Icons.copy, color: AppColors.sekunder),
+          icon: const Icon(Icons.copy_rounded, color: AppColors.utama),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: disalin));
             if (!context.mounted) return;
@@ -101,6 +102,7 @@ class TeksSalin extends StatelessWidget {
           },
         ),
       ],
+    ),
     );
   }
 }
@@ -160,26 +162,22 @@ class HalamanKontak extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(judul)),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              KartuPutih(
-                child: MuatKontak(
-                  isi: (kontak) => kontak.nomor.isEmpty
-                      ? const KeadaanKosong(
-                          ikon: Icons.phone_disabled,
-                          judul: 'Kontak belum tersedia',
-                          pesan: 'Nomor warung belum diisi oleh admin.',
-                        )
-                      : isi(kontak),
-                ),
+      body: IsiTengah(
+        child: ListView(
+          padding: jarakHalaman(context),
+          children: [
+            KartuPutih(
+              child: MuatKontak(
+                isi: (kontak) => kontak.nomor.isEmpty
+                    ? const KeadaanKosong(
+                        ikon: Icons.phone_disabled_rounded,
+                        judul: 'Kontak belum tersedia',
+                        pesan: 'Nomor warung belum diisi oleh admin.',
+                      )
+                    : isi(kontak),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -16,6 +16,10 @@ void main() {
     expect(kontras(Colors.white, AppColors.utama), greaterThanOrEqualTo(4.5));
     expect(kontras(AppColors.utama, AppColors.latar), greaterThanOrEqualTo(4.5));
     expect(kontras(AppColors.teksRedup, Colors.white), greaterThanOrEqualTo(4.5));
+    expect(kontras(AppColors.teksRedup, AppColors.latar), greaterThanOrEqualTo(4.5));
+    expect(kontras(AppColors.utamaTua, AppColors.persik), greaterThanOrEqualTo(4.5));
+    expect(kontras(AppColors.bahaya, AppColors.bahayaLembut), greaterThanOrEqualTo(4.5));
+    expect(kontras(AppColors.teksDiGelap, AppColors.gelap), greaterThanOrEqualTo(4.5));
     expect(kontras(AppColors.teksUtama, AppColors.aksen), greaterThanOrEqualTo(4.5));
     for (final status in ['menunggu', 'dicek', 'lunas', 'ditolak', 'gagal']) {
       final (latar, teks) = warnaStatus(status);

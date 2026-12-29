@@ -56,7 +56,7 @@ void main() {
     await ketuk(tester, find.text('JNE REG'));
     await ketuk(tester, find.text('Tunai'));
     expect(tombolAktif(tester), isFalse);
-    await ketuk(tester, find.text('Rp. 50.000').last);
+    await ketuk(tester, find.widgetWithText(ActionChip, 'Rp. 50.000'));
     expect(find.text('Uang kurang Rp. 9.000'), findsOneWidget);
     expect(tombolAktif(tester), isFalse);
     await ketuk(tester, find.text('Rp. 100.000'));

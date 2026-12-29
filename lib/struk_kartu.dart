@@ -101,7 +101,7 @@ class StrukKartu extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.sekunder.withAlpha(50), width: 1),
+                border: Border.all(color: AppColors.teksUtama.withAlpha(50), width: 1),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
@@ -126,7 +126,7 @@ class StrukKartu extends StatelessWidget {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.sekunder,
+                color: AppColors.teksUtama,
                 letterSpacing: 0.5,
               ),
             ),
@@ -188,7 +188,7 @@ class StrukKartu extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.sekunder,
+                        color: AppColors.teksUtama,
                       ),
                     ),
                   ],
@@ -234,7 +234,7 @@ class StrukKartu extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.sekunder,
+                      color: AppColors.teksUtama,
                     ),
                   ),
                 ],
@@ -318,7 +318,7 @@ class StrukKartu extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Colors.green,
+                      color: Color(0xFF14532D),
                     ),
                   ),
                 ],
@@ -356,7 +356,7 @@ class StrukKartu extends StatelessWidget {
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
                 fontWeight: FontWeight.w600,
-                color: AppColors.sekunder.withAlpha(200),
+                color: AppColors.teksUtama.withAlpha(200),
               ),
             ),
           ],

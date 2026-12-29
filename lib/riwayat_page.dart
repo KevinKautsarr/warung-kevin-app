@@ -9,7 +9,10 @@ import 'status_pesanan_page.dart';
 
 // Halaman riwayat pesanan milik akun yang sedang masuk
 class RiwayatPage extends StatefulWidget {
-  const RiwayatPage({super.key});
+  // Dipakai saat riwayat dibuka dari menu bawah, bukan sebagai halaman baru
+  final VoidCallback? onLihatMenu;
+
+  const RiwayatPage({super.key, this.onLihatMenu});
 
   @override
   State<RiwayatPage> createState() => _RiwayatPageState();
@@ -58,84 +61,83 @@ class _RiwayatPageState extends State<RiwayatPage> {
         .where((t) => t.status == 'lunas')
         .fold<int>(0, (jumlah, t) => jumlah + t.total);
 
-    Widget angka(String label, String nilai) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(color: AppColors.teksUtama)),
-              Text(
+    Widget angka(String label, String nilai) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(color: AppColors.teksDiGelap)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
                 nilai,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.teksUtama,
-                ),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
               ),
-            ],
-          ),
+            ),
+          ],
         );
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: AppColors.aksen,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.gelap,
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          angka('Pesanan', '${daftar.length}'),
+          Expanded(flex: 2, child: angka('Pesanan', '${daftar.length}')),
           const SizedBox(width: 16),
-          angka('Belanja lunas', formatRupiah(belanja)),
+          Expanded(flex: 3, child: angka('Belanja lunas', formatRupiah(belanja))),
         ],
       ),
     );
   }
 
   Widget _kartu(Transaksi transaksi) {
+    final (latar, warna) = warnaStatus(transaksi.status);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _buka(transaksi),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              IkonBulat(ikonStatus(transaksi.status), ukuran: 48, latar: latar, warna: warna),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      formatTanggal(transaksi.waktu),
-                      style: const TextStyle(color: AppColors.teksRedup),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
                       [for (final i in transaksi.items) '${i.jumlah} x ${i.nama}'].join(', '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
-                      formatRupiah(transaksi.total),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.sekunder,
-                      ),
+                      formatTanggal(transaksi.waktu),
+                      style: const TextStyle(color: AppColors.teksRedup),
                     ),
-                    const SizedBox(height: 8),
-                    LencanaStatus(
-                      status: transaksi.status,
-                      label: transaksi.labelStatus,
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          formatRupiah(transaksi.total),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        LencanaStatus(status: transaksi.status, label: transaksi.labelStatus),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.sekunder),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.teksRedup),
             ],
           ),
         ),
@@ -143,11 +145,11 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  Widget _isi() {
+  Widget _isi(BuildContext context) {
     final daftar = _daftar;
     if (_gagal != null) {
       return KeadaanKosong(
-        ikon: Icons.cloud_off,
+        ikon: Icons.cloud_off_rounded,
         judul: 'Riwayat gagal dimuat',
         pesan: _gagal!,
         tombol: 'Coba Lagi',
@@ -156,7 +158,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
     }
     if (daftar == null) {
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: jarakHalaman(context),
         children: const [
           Kerangka(tinggi: 80),
           Kerangka(tinggi: 130),
@@ -170,14 +172,14 @@ class _RiwayatPageState extends State<RiwayatPage> {
         judul: 'Belum ada pesanan',
         pesan: 'Pesanan yang Anda buat akan muncul di sini.',
         tombol: 'Lihat Menu',
-        onTekan: () => Navigator.pop(context),
+        onTekan: widget.onLihatMenu ?? () => Navigator.pop(context),
       );
     }
     return RefreshIndicator(
       onRefresh: _muat,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: jarakHalaman(context),
         itemCount: daftar.length + 1,
         itemBuilder: (_, i) => i == 0 ? _ringkasan(daftar) : _kartu(daftar[i - 1]),
       ),
@@ -188,13 +190,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Riwayat Pesanan')),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: _isi(),
-        ),
-      ),
+      body: IsiTengah(child: Builder(builder: _isi)),
     );
   }
 }

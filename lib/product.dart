@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 // Model data produk restoran ikan bakar "Warung Kevin"
 class Product {
   final String kode;
@@ -35,4 +37,12 @@ String formatRupiah(num angka) {
 }
 
 // Konstanta daftar kategori menu di Warung Kevin
-const List<String> daftarKategori = ['Semua', 'Menu Ikan', 'Minuman'];
+const List<String> daftarKategori = ['Semua', 'Menu Ikan', 'Gorengan', 'Pelengkap', 'Minuman'];
+
+IconData ikonKategori(String kategori) => switch (kategori) {
+      'Menu Ikan' => Icons.set_meal_rounded,
+      'Gorengan' => Icons.tapas_rounded,
+      'Pelengkap' => Icons.rice_bowl_rounded,
+      'Minuman' => Icons.local_cafe_rounded,
+      _ => Icons.restaurant_menu_rounded,
+    };
