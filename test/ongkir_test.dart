@@ -1,109 +1,113 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:warung_kevin/payment_page.dart';
-import 'package:warung_kevin/produk_api.dart';
+import 'package:warung_kevin/komponen.dart';
 import 'package:warung_kevin/riwayat.dart';
+import 'pembantu.dart';
 
-const pesanan = [ItemRiwayat(nama: 'Nila Bakar Kecap', harga: 25000, jumlah: 2)];
-
-bool tombolBayarAktif(WidgetTester tester) => tester
-    .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Bayar'))
-    .enabled;
-
-Future<void> pilihTujuan(WidgetTester tester) async {
-  await tester.enterText(find.byType(TextField).first, 'tembalang');
-  await tester.pump(const Duration(milliseconds: 600));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('TEMBALANG, SEMARANG').last);
-  await tester.pumpAndSettle();
-}
-
-Future<void> bukaPembayaran(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(500, 2200);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
-  await tester.pumpWidget(
-      const MaterialApp(home: PaymentPage(total: 50000, pesanan: pesanan)));
-}
+bool tombolAktif(WidgetTester tester) =>
+    tester.widget<TombolUtama>(find.byType(TombolUtama)).onTekan != null;
 
 void main() {
-  testWidgets('Total bayar dan struk sudah termasuk ongkir', (tester) async {
-    Map<String, String>? dikirim;
-    ProdukApi.client = MockClient((request) async {
-      if (request.method == 'GET') {
-        return http.Response('[{"id": 7, "label": "TEMBALANG, SEMARANG"}]', 200);
-      }
-      dikirim = request.bodyFields;
-      return http.Response(
-          '[{"kurir": "JNE", "layanan": "REG", "biaya": 9000, "estimasi": "1 day"},'
-          '{"kurir": "JNT", "layanan": "EZ", "biaya": 12000, "estimasi": ""}]',
-          200);
-    });
+  setUp(() => serverTiruan({}));
+
+  testWidgets('Total sudah termasuk ongkir, tujuan bisa diubah', (tester) async {
     await bukaPembayaran(tester);
-
-    // Tanpa ongkir belum bisa membayar walau uangnya cukup
-    await tester.tap(find.text('Tunai'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rp 100.000'));
-    await tester.pump();
-    expect(tombolBayarAktif(tester), isFalse);
+    expect(tombolAktif(tester), isFalse);
 
     await pilihTujuan(tester);
-    expect(dikirim, {'tujuan': '7', 'berat': '1000'});
-    await tester.tap(find.text('JNE REG'));
-    await tester.pumpAndSettle();
+    expect(permintaan('ongkir.php').single.bodyFields, {'tujuan': '7', 'berat': '1000'});
+    await ketuk(tester, find.text('JNE REG'));
     expect(find.text('Rp. 59.000'), findsOneWidget);
-    expect(tombolBayarAktif(tester), isFalse);
+    expect(tombolAktif(tester), isTrue);
 
-    // Mengetik ulang tujuan membatalkan ongkir sebelumnya
-    await tester.enterText(find.byType(TextField).first, 'te');
-    await tester.pumpAndSettle();
+    // Mengubah tujuan membatalkan kurir sebelumnya
+    await ketuk(tester, find.text('Ubah').first);
     expect(find.text('JNE REG'), findsNothing);
-    expect(find.text('Belum dipilih'), findsOneWidget);
+    expect(find.text('Rp. 59.000'), findsNothing);
+    expect(tombolAktif(tester), isFalse);
 
     await pilihTujuan(tester);
-    await tester.tap(find.text('JNT EZ'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Uang Pas'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Bayar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ongkir JNT EZ'), findsOneWidget);
+    await ketuk(tester, find.text('JNT EZ'));
+    expect(find.text('Rp. 62.000'), findsOneWidget);
+  });
 
-    final transaksi = (await RiwayatStorage.muat()).single;
-    expect(transaksi.total, 62000);
-    expect(transaksi.ongkir, 12000);
-    expect(transaksi.tujuan, 'TEMBALANG, SEMARANG');
+  testWidgets('Kurir terpilih menyusut dan bisa diubah', (tester) async {
+    await bukaPembayaran(tester);
+    await pilihTujuan(tester);
+    await ketuk(tester, find.text('JNE REG'));
+    expect(find.text('JNT EZ'), findsNothing);
+
+    await ketuk(tester, find.text('Ubah').last);
+    expect(find.text('JNE REG'), findsOneWidget);
+    await ketuk(tester, find.text('JNT EZ'));
+    expect(find.text('JNE REG'), findsNothing);
+    expect(find.text('Rp. 62.000'), findsOneWidget);
+    // Daftar kurir tidak diminta ulang ke server
+    expect(permintaan('ongkir.php'), hasLength(1));
+  });
+
+  testWidgets('Tunai kurang tidak bisa dipesan', (tester) async {
+    await bukaPembayaran(tester);
+    await pilihTujuan(tester);
+    await ketuk(tester, find.text('JNE REG'));
+    await ketuk(tester, find.text('Tunai'));
+    expect(tombolAktif(tester), isFalse);
+    await ketuk(tester, find.text('Rp. 50.000').last);
+    expect(find.text('Uang kurang Rp. 9.000'), findsOneWidget);
+    expect(tombolAktif(tester), isFalse);
+    await ketuk(tester, find.text('Rp. 100.000'));
+    expect(find.text('Rp. 41.000'), findsOneWidget);
+    expect(tombolAktif(tester), isTrue);
+  });
+
+  testWidgets('Total dan tombol tetap terlihat di layar 360x640', (tester) async {
+    for (final huruf in [1.0, 1.3]) {
+      await tester.pumpWidget(const SizedBox());
+      await bukaPembayaran(tester, layar: const Size(360, 640), huruf: huruf);
+      final layar = Offset.zero & const Size(360, 640);
+      void terlihat(Finder f) {
+        final kotak = tester.getRect(f);
+        expect(layar.contains(kotak.topLeft), isTrue, reason: '$huruf $f');
+        expect(layar.contains(kotak.bottomRight), isTrue, reason: '$huruf $f');
+      }
+
+      terlihat(find.text('Buat Pesanan'));
+      terlihat(find.text('Rp. 50.000').last);
+      await pilihTujuan(tester);
+      await ketuk(tester, find.text('JNE REG'));
+      terlihat(find.text('Buat Pesanan'));
+      terlihat(find.text('Rp. 59.000'));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('Pesan dari server tampil dan bisa dicoba lagi', (tester) async {
     var gagal = true;
-    ProdukApi.client = MockClient((request) async {
-      if (request.method == 'GET') {
-        return http.Response('[{"id": 7, "label": "TEMBALANG, SEMARANG"}]', 200);
-      }
-      return gagal
+    serverTiruan({
+      'ongkir.php': (_) => gagal
           ? http.Response('{"message": "RajaOngkir: kuota habis"}', 502)
-          : http.Response(
-              '[{"kurir": "JNE", "layanan": "REG", "biaya": 9000, "estimasi": "1 day"}]',
-              200);
+          : http.Response(duaKurir, 200),
     });
     await bukaPembayaran(tester);
     await pilihTujuan(tester);
     expect(find.text('RajaOngkir: kuota habis'), findsOneWidget);
     gagal = false;
-    await tester.tap(find.text('Coba Lagi'));
-    await tester.pumpAndSettle();
+    await ketuk(tester, find.text('Coba Lagi'));
     expect(find.text('JNE REG'), findsOneWidget);
   });
 
-  test('Riwayat lama tanpa ongkir tetap terbaca', () {
-    final lama = Transaksi.fromJson({'id': '1', 'items': [], 'total': 5000});
-    expect(lama.ongkir, 0);
-    expect(buatTeksStruk(lama).contains('Kurir'), isFalse);
+  test('Riwayat dari server terbaca lengkap', () {
+    final t = Transaksi.fromJson({
+      'order_id': 'WK-1', 'waktu': '2026-12-29T00:30:00+07:00', 'total': 59000,
+      'ongkir': 9000, 'kurir': 'JNE REG', 'tujuan': 'TEMBALANG', 'metode': 'tunai',
+      'status': 'menunggu', 'dibayar': 100000, 'kembali': 41000, 'link': '',
+      'items': [{'kode': 'B-0001', 'nama': 'Nila', 'harga': 25000, 'jumlah': 2}],
+    });
+    expect(t.waktu.toUtc(), DateTime.utc(2026, 12, 28, 17, 30));
+    expect((t.id, t.uangDiterima, t.kembalian, t.items.single.subtotal),
+        ('WK-1', 100000, 41000, 50000));
+    expect(t.denganStatus('lunas').status, 'lunas');
+    expect(buatTeksStruk(t), contains('Kembalian      : Rp. 41.000'));
   });
 }

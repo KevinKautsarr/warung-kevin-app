@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'product.dart';
 
 // Model item yang dipesan dalam satu transaksi
@@ -19,13 +17,6 @@ class ItemRiwayat {
   // Getter subtotal per item (harga x jumlah)
   int get subtotal => harga * jumlah;
 
-  Map<String, dynamic> toJson() => {
-        'kode': kode,
-        'nama': nama,
-        'harga': harga,
-        'jumlah': jumlah,
-      };
-
   factory ItemRiwayat.fromJson(Map<String, dynamic> json) => ItemRiwayat(
         kode: json['kode'] as String? ?? '',
         nama: json['nama'] as String? ?? '',
@@ -34,7 +25,7 @@ class ItemRiwayat {
       );
 }
 
-// Model data transaksi pembayaran yang berhasil
+// Model satu pesanan, isinya sama dengan tabel jual dan detailjual
 class Transaksi {
   final String id;
   final DateTime waktu;
@@ -46,7 +37,7 @@ class Transaksi {
   final String tujuan;
   final int uangDiterima;
   final int kembalian;
-  // Sama dengan kolom metode dan status di tabel jual, tunai selalu lunas
+  // Sama dengan kolom metode dan status di tabel jual
   final String metode;
   final String status;
   final String linkBayar;
@@ -59,10 +50,10 @@ class Transaksi {
     this.ongkir = 0,
     this.kurir = '',
     this.tujuan = '',
-    required this.uangDiterima,
-    required this.kembalian,
-    this.metode = 'tunai',
-    this.status = 'lunas',
+    this.uangDiterima = 0,
+    this.kembalian = 0,
+    required this.metode,
+    required this.status,
     this.linkBayar = '',
   });
 
@@ -78,43 +69,36 @@ class Transaksi {
       };
 
   // Salinan transaksi dengan status terbaru dari server
-  Transaksi denganStatus(String statusBaru) =>
-      Transaksi.fromJson({...toJson(), 'status': statusBaru});
+  Transaksi denganStatus(String statusBaru) => Transaksi(
+        id: id,
+        waktu: waktu,
+        items: items,
+        total: total,
+        ongkir: ongkir,
+        kurir: kurir,
+        tujuan: tujuan,
+        uangDiterima: uangDiterima,
+        kembalian: kembalian,
+        metode: metode,
+        status: statusBaru,
+        linkBayar: linkBayar,
+      );
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'waktu': waktu.toIso8601String(),
-        'items': items.map((i) => i.toJson()).toList(),
-        'total': total,
-        'ongkir': ongkir,
-        'kurir': kurir,
-        'tujuan': tujuan,
-        'uangDiterima': uangDiterima,
-        'kembalian': kembalian,
-        'metode': metode,
-        'status': status,
-        'linkBayar': linkBayar,
-      };
-
-  factory Transaksi.fromJson(Map<String, dynamic> json) {
-    final rawItems = json['items'] as List<dynamic>? ?? [];
-    return Transaksi(
-      id: json['id'] as String? ?? '',
-      waktu: DateTime.tryParse(json['waktu'] as String? ?? '') ?? DateTime.now(),
-      items: rawItems
-          .map((item) => ItemRiwayat.fromJson(item as Map<String, dynamic>))
-          .toList(),
-      total: (json['total'] as num?)?.toInt() ?? 0,
-      ongkir: (json['ongkir'] as num?)?.toInt() ?? 0,
-      kurir: json['kurir'] as String? ?? '',
-      tujuan: json['tujuan'] as String? ?? '',
-      uangDiterima: (json['uangDiterima'] as num?)?.toInt() ?? 0,
-      kembalian: (json['kembalian'] as num?)?.toInt() ?? 0,
-      metode: json['metode'] as String? ?? 'tunai',
-      status: json['status'] as String? ?? 'lunas',
-      linkBayar: json['linkBayar'] as String? ?? '',
-    );
-  }
+  // Membaca satu pesanan dari jawaban riwayat.php
+  factory Transaksi.fromJson(Map<String, dynamic> json) => Transaksi(
+        id: json['order_id'] as String,
+        waktu: DateTime.parse(json['waktu'] as String).toLocal(),
+        items: [for (final item in json['items'] as List) ItemRiwayat.fromJson(item)],
+        total: (json['total'] as num).toInt(),
+        ongkir: (json['ongkir'] as num?)?.toInt() ?? 0,
+        kurir: json['kurir'] as String? ?? '',
+        tujuan: json['tujuan'] as String? ?? '',
+        uangDiterima: (json['dibayar'] as num?)?.toInt() ?? 0,
+        kembalian: (json['kembali'] as num?)?.toInt() ?? 0,
+        metode: json['metode'] as String,
+        status: json['status'] as String,
+        linkBayar: json['link'] as String? ?? '',
+      );
 }
 
 // Format tanggal lokal Indonesia tanpa package intl (contoh: '10 Nov 2026, 14:35')
@@ -170,70 +154,4 @@ String buatTeksStruk(Transaksi t) {
   }
   buffer.write('Terima kasih!');
   return buffer.toString();
-}
-
-// Kelas statis untuk mengelola penyimpanan riwayat transaksi di SharedPreferences
-class RiwayatStorage {
-  static const String _kunciRiwayat = 'riwayat';
-
-  // Memuat seluruh riwayat transaksi (terbaru di atas)
-  static Future<List<Transaksi>> muat() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString(_kunciRiwayat);
-      if (jsonString == null || jsonString.isEmpty) {
-        return [];
-      }
-      final List<dynamic> decoded = jsonDecode(jsonString) as List<dynamic>;
-      final list = decoded
-          .map((item) => Transaksi.fromJson(item as Map<String, dynamic>))
-          .toList();
-      // Pastikan urutan selalu terbaru di atas berdasarkan waktu
-      list.sort((a, b) => b.waktu.compareTo(a.waktu));
-      return list;
-    } catch (_) {
-      // Jika data rusak atau parsing gagal, kembalikan daftar kosong tanpa error
-      return [];
-    }
-  }
-
-  // Menyimpan transaksi baru (pencegahan simpan ganda diatur oleh pemanggil di payment_page.dart)
-  static Future<void> simpan(Transaksi transaksi) async {
-    try {
-      final list = await muat();
-      // Sisipkan transaksi baru di awal (urutan terbaru di atas)
-      list.insert(0, transaksi);
-
-      // Pembatasan maksimal 50 transaksi terbaru untuk efisiensi penyimpanan lokal
-      final listBatas = list.length > 50 ? list.sublist(0, 50) : list;
-
-      // Penyimpanan JSON: serialisasi seluruh transaksi menjadi satu String JSON di SharedPreferences
-      final jsonString = jsonEncode(listBatas.map((t) => t.toJson()).toList());
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kunciRiwayat, jsonString);
-    } catch (_) {
-      // Tangani kemungkinan error storage secara aman
-    }
-  }
-
-  // Mengganti transaksi yang nomornya sama, misalnya saat status berubah
-  static Future<void> perbarui(Transaksi transaksi) async {
-    final list = await muat();
-    final posisi = list.indexWhere((t) => t.id == transaksi.id);
-    if (posisi < 0) return;
-    list[posisi] = transaksi;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        _kunciRiwayat, jsonEncode(list.map((t) => t.toJson()).toList()));
-  }
-
-  // Menghapus seluruh data riwayat dari SharedPreferences
-  static Future<void> hapusSemua() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_kunciRiwayat);
-    } catch (_) {
-      // Tangani kemungkinan error storage secara aman
-    }
-  }
 }

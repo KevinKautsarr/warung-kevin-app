@@ -11,7 +11,7 @@ import 'sesi.dart';
 enum MetodeBayar {
   midtrans('midtrans', 'Bayar Online (Midtrans)', 'GoPay, transfer bank, kartu, Alfamart, dll'),
   transfer('transfer', 'Transfer Manual', 'Upload foto bukti bayar'),
-  tunai('tunai', 'Tunai', 'Bayar langsung dengan uang');
+  tunai('tunai', 'Tunai', 'Bayar dengan uang, dikonfirmasi admin');
 
   final String kode;
   final String nama;
@@ -19,30 +19,16 @@ enum MetodeBayar {
   const MetodeBayar(this.kode, this.nama, this.keterangan);
 }
 
-// Pesanan yang sudah tercatat di server
-class PesananBaru {
-  final String orderId;
-  final int total;
-  final int ongkir;
-  // Alamat halaman pembayaran Midtrans, kosong untuk transfer manual
-  final String link;
-
-  const PesananBaru({
-    required this.orderId,
-    required this.total,
-    required this.ongkir,
-    required this.link,
-  });
-}
-
 class PesananApi {
-  // Membuat pesanan, total akhirnya dihitung oleh server
-  static Future<PesananBaru> buat({
+  // Membuat pesanan, total akhirnya dihitung oleh server.
+  // Permintaan dengan kunci yang sama tidak membuat pesanan baru
+  static Future<Transaksi> buat({
     required List<ItemRiwayat> items,
     required Tujuan tujuan,
     required Ongkir ongkir,
-    required String pembeli,
     required MetodeBayar metode,
+    required String kunci,
+    int dibayar = 0,
   }) async {
     final json = await panggilServer(
       () => ProdukApi.client.post(
@@ -53,19 +39,35 @@ class PesananApi {
           'id_tujuan': '${tujuan.id}',
           'tujuan': tujuan.label,
           'kurir': ongkir.nama,
-          'pembeli': pembeli,
           'metode': metode.kode,
+          'kunci': kunci,
+          'dibayar': '$dibayar',
         },
       ),
       // Server perlu menghubungi RajaOngkir dan Midtrans dulu
       batasWaktu: const Duration(seconds: 45),
     );
-    return PesananBaru(
-      orderId: json['order_id'] as String,
+    return Transaksi(
+      id: json['order_id'] as String,
+      waktu: DateTime.now(),
+      items: items,
       total: (json['total'] as num).toInt(),
       ongkir: (json['ongkir'] as num).toInt(),
-      link: json['link'] as String? ?? '',
+      kurir: ongkir.nama,
+      tujuan: tujuan.label,
+      uangDiterima: dibayar,
+      kembalian: (json['kembali'] as num).toInt(),
+      metode: metode.kode,
+      status: json['status'] as String,
+      linkBayar: json['link'] as String? ?? '',
     );
+  }
+
+  // Semua pesanan milik akun yang sedang masuk, terbaru di atas
+  static Future<List<Transaksi>> riwayat() async {
+    final List data = await panggilServer(() => ProdukApi.client
+        .get(Uri.parse('${ProdukApi.baseUrl}/riwayat.php'), headers: Sesi.header));
+    return [for (final json in data) Transaksi.fromJson(json)];
   }
 
   // Menanyakan status pesanan: menunggu, dicek, lunas, ditolak, atau gagal

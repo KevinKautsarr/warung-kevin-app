@@ -273,3 +273,78 @@ class KotakPesan extends StatelessWidget {
     );
   }
 }
+
+// Judul kecil untuk setiap bagian halaman
+class JudulBagian extends StatelessWidget {
+  final String teks;
+
+  const JudulBagian(this.teks, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          teks,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.sekunder,
+          ),
+        ),
+      );
+}
+
+// Pilihan yang sudah dipilih, ditampilkan satu baris dengan tombol Ubah
+class BarisTerpilih extends StatelessWidget {
+  final IconData ikon;
+  final String judul;
+  final String? keterangan;
+  final String namaTombol;
+  final VoidCallback onUbah;
+
+  const BarisTerpilih({
+    super.key,
+    required this.ikon,
+    required this.judul,
+    this.keterangan,
+    required this.namaTombol,
+    required this.onUbah,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(ikon, color: AppColors.sekunder),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(judul, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (keterangan != null) Text(keterangan!),
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: onUbah,
+          child: Text('Ubah', semanticsLabel: namaTombol),
+        ),
+      ],
+    );
+  }
+}
+
+// Kartu putih pembungkus isi halaman
+class KartuPutih extends StatelessWidget {
+  final Widget child;
+
+  const KartuPutih({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(padding: const EdgeInsets.all(16), child: child),
+      );
+}

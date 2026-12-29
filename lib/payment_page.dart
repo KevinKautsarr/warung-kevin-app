@@ -1,6 +1,9 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
+import 'akun_api.dart';
 import 'app_colors.dart';
+import 'komponen.dart';
 import 'ongkir_api.dart';
 import 'pesanan_api.dart';
 import 'pilih_ongkir.dart';
@@ -8,9 +11,8 @@ import 'product.dart';
 import 'riwayat.dart';
 import 'server.dart';
 import 'status_pesanan_page.dart';
-import 'struk_kartu.dart';
 
-// Halaman pembayaran dengan ringkasan pesanan, tombol cepat nominal, dan dialog sukses
+// Halaman pembayaran: pesanan, tujuan, kurir, dan metode bayar
 class PaymentPage extends StatefulWidget {
   final int total;
   final List<ItemRiwayat> pesanan;
@@ -26,17 +28,19 @@ class PaymentPage extends StatefulWidget {
 }
 
 class _PaymentPageState extends State<PaymentPage> {
-  final _bayarController = TextEditingController();
-
-  // Flag untuk pencegahan penyimpanan ganda jika tombol bayar ditekan berulang
-  bool _sudahDisimpan = false;
-
   // Perkiraan berat tiap porsi atau gelas dalam gram, untuk menghitung ongkir
   static const int _beratPerItem = 500;
 
+  final _bayarController = TextEditingController();
+  Profil? _profil;
   Tujuan? _tujuan;
   Ongkir? _ongkir;
   MetodeBayar _metode = MetodeBayar.midtrans;
+  bool _sibuk = false;
+
+  // Kunci membuat server mengenali pesanan yang dikirim ulang saat sinyal putus
+  String _kunci = '';
+  String _isiTerakhir = '';
 
   bool get _tunai => _metode == MetodeBayar.tunai;
 
@@ -49,21 +53,34 @@ class _PaymentPageState extends State<PaymentPage> {
   int get _jumlahBayar => int.tryParse(_bayarController.text) ?? 0;
   int get _kembalian => _jumlahBayar - _totalBayar;
 
+  // Hal yang masih kurang sebelum pesanan bisa dibuat, null jika sudah lengkap
+  String? get _kurang {
+    if (_tujuan == null) return 'Pilih tujuan pengiriman dulu';
+    if (_ongkir == null) return 'Pilih kurir dulu';
+    if (_tunai && _kembalian < 0) return 'Isi jumlah uang tunai dulu';
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
-    // Bersihkan sisa SnackBar dari dashboard agar tidak tampil di halaman pembayaran
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-      }
-    });
+    _muatProfil();
   }
 
   @override
   void dispose() {
     _bayarController.dispose();
     super.dispose();
+  }
+
+  // Alamat akun ditampilkan agar pembeli bisa memeriksanya sebelum memesan
+  Future<void> _muatProfil() async {
+    try {
+      final profil = await AkunApi.profil();
+      if (mounted) setState(() => _profil = profil);
+    } on ServerGagal {
+      // Tanpa alamat akun, pesanan tetap bisa dibuat
+    }
   }
 
   void _ongkirDipilih(Tujuan? tujuan, Ongkir? ongkir) {
@@ -75,35 +92,34 @@ class _PaymentPageState extends State<PaymentPage> {
     });
   }
 
-  // Mengirim pesanan ke server lalu membuka halaman status untuk membayar
+  // Kunci hanya diganti jika isi pesanannya berubah
+  String _kunciPesanan() {
+    final isi = '${_tujuan!.id}|${_ongkir!.nama}|${_metode.kode}|$_jumlahBayar';
+    if (isi != _isiTerakhir) {
+      final acak = Random.secure();
+      _isiTerakhir = isi;
+      _kunci = [
+        for (var i = 0; i < 16; i++) acak.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ].join();
+    }
+    return _kunci;
+  }
+
+  // Mengirim pesanan ke server lalu membuka halaman status
   Future<void> _buatPesanan() async {
-    if (_sudahDisimpan) return;
-    setState(() => _sudahDisimpan = true);
+    if (_sibuk || _kurang != null) return;
+    FocusScope.of(context).unfocus();
+    final kunci = _kunciPesanan();
+    setState(() => _sibuk = true);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final pesanan = await PesananApi.buat(
+      final transaksi = await PesananApi.buat(
         items: widget.pesanan,
         tujuan: _tujuan!,
         ongkir: _ongkir!,
-        pembeli: prefs.getString('nama') ?? '',
         metode: _metode,
+        kunci: kunci,
+        dibayar: _tunai ? _jumlahBayar : 0,
       );
-      final transaksi = Transaksi(
-        id: pesanan.orderId,
-        waktu: DateTime.now(),
-        items: widget.pesanan,
-        total: pesanan.total,
-        ongkir: pesanan.ongkir,
-        kurir: _ongkir!.nama,
-        tujuan: _tujuan!.label,
-        uangDiterima: 0,
-        kembalian: 0,
-        metode: _metode.kode,
-        status: 'menunggu',
-        linkBayar: pesanan.link,
-      );
-      // Disimpan sekarang agar pembayaran bisa dilanjutkan dari Riwayat Pesanan
-      await RiwayatStorage.simpan(transaksi);
       if (!mounted) return;
       // Nilai true membuat dashboard mengosongkan keranjang
       Navigator.pushReplacement(
@@ -111,476 +127,234 @@ class _PaymentPageState extends State<PaymentPage> {
         MaterialPageRoute(builder: (_) => StatusPesananPage(transaksi: transaksi)),
         result: true,
       );
+    } on SesiHabis {
+      return;
     } on ServerGagal catch (e) {
       if (!mounted) return;
-      setState(() => _sudahDisimpan = false);
+      setState(() => _sibuk = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.pesan)));
     }
   }
 
-  // Memproses pembayaran: bangun Transaksi, simpan ke riwayat SATU KALI saja, lalu tampilkan dialog sukses
-  void _prosesBayar() {
-    // Pencegahan penyimpanan ganda jika tombol ditekan berulang kali
-    if (_sudahDisimpan) return;
-    setState(() {
-      _sudahDisimpan = true;
-    });
-
-    final transaksi = Transaksi(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      waktu: DateTime.now(),
-      items: widget.pesanan,
-      total: _totalBayar,
-      ongkir: _ongkir!.biaya,
-      kurir: _ongkir!.nama,
-      tujuan: _tujuan!.label,
-      uangDiterima: _jumlahBayar,
-      kembalian: _kembalian,
-    );
-
-    // Simpan riwayat transaksi ke storage via SharedPreferences
-    RiwayatStorage.simpan(transaksi);
-
-    // Tampilkan dialog konfirmasi sukses pembayaran
-    _tampilkanDialogSukses(transaksi);
-  }
-
-  // Dialog sukses pembayaran menampilkan kartu struk bergambar, tombol bagikan struk, dan tombol selesai
-  void _tampilkanDialogSukses(Transaksi transaksi) {
-    final GlobalKey kunciStruk = GlobalKey();
-    bool sedangMenyiapkan = false;
-    bool gagal = false;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green, size: 28),
-            SizedBox(width: 8),
-            Flexible(
-              child: Text('Pembayaran Berhasil', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            ),
-          ],
-        ),
-        // StrukKartu sebagai isi dialog yang dapat digulir bila panjang
-        content: SizedBox(
-          width: 320,
-          child: SingleChildScrollView(
-            child: RepaintBoundary(
-              key: kunciStruk,
-              child: StrukKartu(transaksi: transaksi),
-            ),
-          ),
-        ),
-        actions: [
-          StatefulBuilder(
-            builder: (ctx, setBtnState) {
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _bagianPesanan() {
+    return KartuPutih(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const JudulBagian('Pesanan'),
+          for (final item in widget.pesanan)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tombol Bagikan Struk
-                  OutlinedButton.icon(
-                    icon: sedangMenyiapkan
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.sekunder,
-                            ),
-                          )
-                        : const Icon(Icons.share, size: 18),
-                    label: Text(
-                      sedangMenyiapkan
-                          ? 'Menyiapkan...'
-                          : (gagal ? 'Gagal, coba lagi' : 'Bagikan Struk'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.sekunder,
-                      side: const BorderSide(color: AppColors.sekunder),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
-                    onPressed: sedangMenyiapkan
-                        ? null
-                        : () async {
-                            setBtnState(() {
-                              sedangMenyiapkan = true;
-                              gagal = false;
-                            });
-                            final berhasil = await bagikanStruk(kunciStruk);
-                            try {
-                              setBtnState(() {
-                                sedangMenyiapkan = false;
-                                gagal = !berhasil;
-                              });
-                            } catch (_) {}
-                          },
-                  ),
-                  const SizedBox(width: 8),
-                  // Tombol Selesai (mengosongkan pesanan dan kembali ke Dashboard)
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(dialogContext);
-                      Navigator.pop(context, true);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.utama,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    ),
-                    child: const Text('Selesai'),
-                  ),
+                  Expanded(child: Text('${item.jumlah} x ${item.nama}')),
+                  const SizedBox(width: 12),
+                  Text(formatRupiah(item.subtotal)),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+          if (_ongkir != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  const Expanded(child: Text('Ongkos kirim')),
+                  Text(formatRupiah(_ongkir!.biaya)),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _barisBiaya(String label, String nilai) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _bagianPengiriman() {
+    final profil = _profil;
+    return KartuPutih(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.teksUtama)),
-          Text(
-            nilai,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.sekunder,
+          if (profil != null) ...[
+            Text(
+              '${profil.nama}, ${profil.noHp}\n${profil.alamat}',
+              style: const TextStyle(color: AppColors.teksRedup),
+            ),
+            const SizedBox(height: 16),
+          ],
+          PilihOngkir(berat: _berat, onDipilih: _ongkirDipilih),
+        ],
+      ),
+    );
+  }
+
+  Widget _bagianMetode() {
+    return KartuPutih(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const JudulBagian('3. Metode bayar'),
+          RadioGroup<MetodeBayar>(
+            groupValue: _metode,
+            onChanged: (metode) => setState(() => _metode = metode!),
+            child: Column(
+              children: [
+                for (final metode in MetodeBayar.values)
+                  RadioListTile<MetodeBayar>(
+                    value: metode,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      metode.nama,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(metode.keterangan),
+                  ),
+              ],
             ),
           ),
+          if (_tunai) ..._isianTunai(),
         ],
+      ),
+    );
+  }
+
+  // Nominal uang dan kembalian hanya untuk pembayaran tunai
+  List<Widget> _isianTunai() {
+    final nominal = {'Uang Pas': _totalBayar, for (final n in [50000, 100000]) formatRupiah(n): n};
+    return [
+      const SizedBox(height: 12),
+      TextField(
+        controller: _bayarController,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(9),
+        ],
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          labelText: 'Jumlah uang',
+          prefixIcon: Icon(Icons.payments),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final MapEntry(:key, :value) in nominal.entries)
+            ActionChip(
+              label: Text(key),
+              onPressed: () => setState(() => _bayarController.text = '$value'),
+            ),
+        ],
+      ),
+      if (_jumlahBayar > 0) ...[
+        const SizedBox(height: 12),
+        if (_kembalian < 0)
+          Text(
+            'Uang kurang ${formatRupiah(-_kembalian)}',
+            style: const TextStyle(color: AppColors.bahaya, fontWeight: FontWeight.bold),
+          )
+        else
+          Row(
+            children: [
+              const Expanded(child: Text('Kembalian')),
+              Text(
+                formatRupiah(_kembalian),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+      ],
+    ];
+  }
+
+  // Total dan tombol selalu terlihat di bawah layar
+  Widget _barBawah() {
+    return Material(
+      color: Colors.white,
+      elevation: 8,
+      child: SafeArea(
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_kurang != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _kurang!,
+                        style: const TextStyle(color: AppColors.teksRedup),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(_ongkir == null ? 'Total belum ongkir' : 'Total'),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                formatRupiah(_totalBayar),
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.sekunder,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: TombolUtama(
+                          teks: 'Buat Pesanan',
+                          sibuk: _sibuk,
+                          onTekan: _kurang == null ? _buatPesanan : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    const textJudul = TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.bold,
-      color: AppColors.sekunder,
-    );
-
-    // Ongkir harus dipilih dulu sebelum bisa membayar
-    final bool bisaBayar =
-        _ongkir != null && _totalBayar > 0 && (!_tunai || _kembalian >= 0);
-
-    // Daftar menu yang dipesan untuk ditampilkan di ringkasan
-    final itemDipesan = widget.pesanan;
-
-    return Scaffold(
-      backgroundColor: AppColors.latar,
-      appBar: AppBar(
-        title: const Text('Pembayaran'),
-        centerTitle: true,
-      ),
-      // Konten rata atas dengan jarak 16 px dari AppBar, dibatasi lebar maks 480 px dan rata tengah horizontal
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Card(
-              color: Colors.white,
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+    // Halaman tidak bisa ditutup selama pesanan sedang dikirim
+    return PopScope(
+      canPop: !_sibuk,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Pembayaran')),
+        bottomNavigationBar: _barBawah(),
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: AbsorbPointer(
+              absorbing: _sibuk,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Ringkasan Pesanan (nama, jumlah x harga, subtotal)
-                    if (itemDipesan.isNotEmpty) ...[
-                      const Row(
-                        children: [
-                          Icon(Icons.receipt_long, color: AppColors.sekunder, size: 22),
-                          SizedBox(width: 8),
-                          Text('Ringkasan Pesanan', style: textJudul),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.latar,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.orange.shade100),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Column(
-                          children: itemDipesan.map((item) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    flex: 3,
-                                    child: Text(
-                                      item.nama,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.teksUtama,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      '${item.jumlah} x ${formatRupiah(item.harga)}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    flex: 2,
-                                    child: Text(
-                                      formatRupiah(item.subtotal),
-                                      textAlign: TextAlign.right,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.sekunder,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-
-                    // Pengiriman: pilihan ongkir dari RajaOngkir
-                    const Row(
-                      children: [
-                        Icon(Icons.local_shipping, color: AppColors.sekunder, size: 22),
-                        SizedBox(width: 8),
-                        Text('Pengiriman', style: textJudul),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    PilihOngkir(
-                      berat: _berat,
-                      onDipilih: _ongkirDipilih,
-                    ),
-                    const SizedBox(height: 16),
-                    _barisBiaya('Subtotal Pesanan', formatRupiah(widget.total)),
-                    _barisBiaya(
-                      'Ongkos Kirim',
-                      _ongkir == null ? 'Belum dipilih' : formatRupiah(_ongkir!.biaya),
-                    ),
-                    const SizedBox(height: 16),
-
-                    const Text('Total Transaksi', style: textJudul, textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.aksen,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        formatRupiah(_totalBayar),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.teksUtama,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Pilihan cara membayar
-                    const Text('Metode Pembayaran', style: textJudul, textAlign: TextAlign.center),
-                    RadioGroup<MetodeBayar>(
-                      groupValue: _metode,
-                      onChanged: (metode) => setState(() => _metode = metode!),
-                      child: Column(
-                        children: [
-                          for (final metode in MetodeBayar.values)
-                            RadioListTile<MetodeBayar>(
-                              value: metode,
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              activeColor: AppColors.utama,
-                              title: Text(
-                                metode.nama,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              subtitle: Text(metode.keterangan),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Nominal uang dan kembalian hanya untuk pembayaran tunai
-                    if (_tunai) ...[
-                      const Text('Jumlah Pembayaran', style: textJudul, textAlign: TextAlign.center),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _bayarController,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        onChanged: (_) {
-                          // Memperbarui tampilan secara otomatis saat nominal diketik
-                          setState(() {});
-                        },
-                        decoration: const InputDecoration(
-                          hintText: 'Masukkan nominal uang',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.money, color: AppColors.sekunder),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Tombol cepat nominal: Uang Pas, 50.000, 100.000
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          ActionChip(
-                            avatar: (_jumlahBayar == _totalBayar && _totalBayar > 0)
-                                ? const Icon(Icons.check, size: 16, color: AppColors.sekunder)
-                                : null,
-                            label: const Text('Uang Pas'),
-                            backgroundColor: AppColors.latar,
-                            labelStyle: const TextStyle(
-                              color: AppColors.sekunder,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _bayarController.text = _totalBayar.toString();
-                              });
-                            },
-                          ),
-                          ActionChip(
-                            label: const Text('Rp 50.000'),
-                            backgroundColor: AppColors.latar,
-                            labelStyle: const TextStyle(
-                              color: AppColors.sekunder,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _bayarController.text = '50000';
-                              });
-                            },
-                          ),
-                          ActionChip(
-                            label: const Text('Rp 100.000'),
-                            backgroundColor: AppColors.latar,
-                            labelStyle: const TextStyle(
-                              color: AppColors.sekunder,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _bayarController.text = '100000';
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      const Text('Kembalian', style: textJudul, textAlign: TextAlign.center),
-                      const SizedBox(height: 8),
-                      Text(
-                        _jumlahBayar == 0
-                            ? '-'
-                            : (_kembalian >= 0
-                                ? formatRupiah(_kembalian)
-                                : 'Uang kurang ${formatRupiah(-_kembalian)}'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: (_kembalian < 0 && _jumlahBayar > 0)
-                              ? Colors.red
-                              : AppColors.sekunder,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    // Teks petunjuk saat tombol Bayar belum aktif (nominal belum mencukupi/diisi)
-                    if (!bisaBayar) ...[
-                      Text(
-                        _ongkir == null
-                            ? 'Pilih ongkos kirim terlebih dahulu'
-                            : 'Masukkan nominal uang untuk membayar',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.teksUtama.withAlpha(160),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-
-                    // Tombol Bayar
-                    ElevatedButton(
-                      onPressed: (bisaBayar && !_sudahDisimpan)
-                          ? (_tunai ? _prosesBayar : _buatPesanan)
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.utama,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        disabledForegroundColor: Colors.grey.shade600,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        _tunai
-                            ? 'Bayar'
-                            : (_sudahDisimpan ? 'Memproses...' : 'Buat Pesanan'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Tombol Kembali ke Menu
-                    OutlinedButton(
-                      onPressed: () {
-                        // Navigator pop kembali tanpa menyelesaikan transaksi
-                        Navigator.pop(context, false);
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.sekunder,
-                        side: const BorderSide(color: AppColors.sekunder),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text(
-                        'Kembali ke Menu',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                    _bagianPesanan(),
+                    _bagianPengiriman(),
+                    _bagianMetode(),
                   ],
                 ),
               ),

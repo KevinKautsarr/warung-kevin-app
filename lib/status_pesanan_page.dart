@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
+import 'komponen.dart';
 import 'pesanan_api.dart';
 import 'product.dart';
 import 'riwayat.dart';
@@ -12,7 +13,7 @@ import 'struk_kartu.dart';
 // Rekening contoh untuk transfer manual
 const String rekeningTujuan = 'Bank Contoh 1234567890\na.n. Warung Kevin';
 
-// Halaman untuk menyelesaikan pembayaran online atau transfer manual
+// Halaman untuk membayar pesanan dan melihat statusnya
 class StatusPesananPage extends StatefulWidget {
   final Transaksi transaksi;
 
@@ -32,7 +33,8 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
 
   bool get _midtrans => _transaksi.metode == MetodeBayar.midtrans.kode;
   bool get _perluBukti =>
-      !_midtrans && ['menunggu', 'ditolak'].contains(_transaksi.status);
+      _transaksi.metode == MetodeBayar.transfer.kode &&
+      ['menunggu', 'ditolak'].contains(_transaksi.status);
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
     _pemantau = AppLifecycleListener(onResume: () {
       if (_transaksi.belumSelesai && !_sibuk) _cekStatus(diam: true);
     });
+    if (_perluBukti) _pulihkanBukti();
   }
 
   @override
@@ -55,14 +58,15 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
       ..showSnackBar(SnackBar(content: Text(teks)));
   }
 
-  // Menjalankan proses ke server lalu menyimpan status barunya di riwayat
+  // Menjalankan proses ke server lalu menampilkan status barunya
   Future<void> _perbarui(Future<String> Function() proses, {bool diam = false}) async {
     setState(() => _sibuk = true);
     String? gagal;
     try {
-      final baru = _transaksi.denganStatus(await proses());
-      await RiwayatStorage.perbarui(baru);
-      if (mounted) setState(() => _transaksi = baru);
+      final status = await proses();
+      if (mounted) setState(() => _transaksi = _transaksi.denganStatus(status));
+    } on SesiHabis {
+      return;
     } on ServerGagal catch (e) {
       gagal = e.pesan;
     }
@@ -83,6 +87,27 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
     if (!berhasil && mounted) _pesan('Halaman pembayaran gagal dibuka');
   }
 
+  Future<void> _pakaiBukti(XFile file) async {
+    final isi = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _bukti = file;
+      _isiBukti = isi;
+    });
+  }
+
+  // Di HP ber-RAM kecil, Android bisa menutup aplikasi saat galeri terbuka.
+  // Foto yang terlanjur dipilih diambil kembali di sini
+  Future<void> _pulihkanBukti() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final hilang = await ImagePicker().retrieveLostData();
+      if (hilang.file != null) await _pakaiBukti(hilang.file!);
+    } catch (_) {
+      // Tidak ada foto yang perlu dipulihkan
+    }
+  }
+
   Future<void> _pilihBukti() async {
     try {
       // Ukuran foto diperkecil agar tidak melebihi batas 2 MB di server
@@ -92,13 +117,7 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
         maxHeight: 1280,
         imageQuality: 80,
       );
-      if (file == null) return;
-      final isi = await file.readAsBytes();
-      if (!mounted) return;
-      setState(() {
-        _bukti = file;
-        _isiBukti = isi;
-      });
+      if (file != null) await _pakaiBukti(file);
     } catch (_) {
       if (mounted) _pesan('Gambar gagal dibuka');
     }
@@ -113,20 +132,34 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
     }
   }
 
-  Widget _tombol(String teks, IconData ikon, VoidCallback? aksi, {bool utama = true}) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: FilledButton.icon(
-        onPressed: _sibuk ? null : aksi,
-        icon: Icon(ikon),
-        label: Text(teks),
-        style: FilledButton.styleFrom(
-          backgroundColor: utama ? AppColors.utama : Colors.white,
-          foregroundColor: utama ? Colors.white : AppColors.sekunder,
-          side: utama ? null : const BorderSide(color: AppColors.sekunder),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
+  // Urutan langkah pesanan, langkah yang sudah lewat diberi centang
+  Widget _langkah() {
+    final selesai = switch (_transaksi.status) { 'lunas' => 3, 'dicek' => 2, _ => 1 };
+    const nama = ['Pesanan dibuat', 'Dibayar', 'Lunas'];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < nama.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Icon(
+                  i < selesai ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: i < selesai ? AppColors.sekunder : AppColors.teksRedup,
+                  semanticLabel: i < selesai ? 'Selesai' : 'Belum',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  nama[i],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: i < selesai ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -136,34 +169,111 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
         'dicek' => 'Bukti bayar sudah dikirim dan sedang dicek admin.',
         'ditolak' => 'Bukti bayar ditolak admin. Silakan kirim bukti yang benar.',
         'gagal' => 'Pembayaran gagal atau kedaluwarsa. Silakan buat pesanan baru.',
+        _ when _transaksi.tunai =>
+          'Bayar tunai ke Warung Kevin. Status menjadi Lunas setelah uangnya diterima admin.',
         _ => _midtrans
             ? 'Buka halaman pembayaran, lalu kembali ke sini setelah membayar.'
             : 'Transfer sesuai total ke rekening ini, lalu kirim foto buktinya.',
       };
 
+  // Tombol sesuai langkah berikutnya, hanya satu yang menjadi tombol utama
+  List<Widget> get _tombol => [
+        if (_perluBukti)
+          if (_isiBukti == null)
+            TombolUtama(teks: 'Pilih Foto Bukti', ikon: Icons.photo_library, onTekan: _pilihBukti)
+          else ...[
+            TombolUtama(
+                teks: 'Kirim Bukti Bayar', ikon: Icons.upload, sibuk: _sibuk, onTekan: _kirimBukti),
+            TombolGaris(
+                teks: 'Ganti Foto', ikon: Icons.photo_library, onTekan: _sibuk ? null : _pilihBukti),
+          ],
+        if (_midtrans && _transaksi.status == 'menunggu')
+          TombolUtama(teks: 'Bayar Sekarang', ikon: Icons.open_in_new, onTekan: _bukaMidtrans),
+        if (_transaksi.belumSelesai && !_perluBukti)
+          TombolGaris(teks: 'Cek Status', ikon: Icons.refresh, sibuk: _sibuk, onTekan: _cekStatus),
+        if (_transaksi.status == 'lunas')
+          TombolUtama(teks: 'Bagikan Struk', ikon: Icons.share, onTekan: _bagikan),
+      ];
+
+  Widget _rincian() {
+    return KartuPutih(
+      child: Column(
+        children: [
+          const Text('Total Pembayaran'),
+          Text(
+            formatRupiah(_transaksi.total),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: AppColors.utama,
+            ),
+          ),
+          if (_transaksi.tunai)
+            Text(
+              'Uang ${formatRupiah(_transaksi.uangDiterima)}, '
+              'kembali ${formatRupiah(_transaksi.kembalian)}',
+              textAlign: TextAlign.center,
+            ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'No. Pesanan ${_transaksi.id}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12),
+          ),
+          const Divider(height: 24),
+          for (final item in _transaksi.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text('${item.jumlah} x ${item.nama}')),
+                  const SizedBox(width: 12),
+                  Text(formatRupiah(item.subtotal)),
+                ],
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(child: Text('Ongkir ${_transaksi.kurir}')),
+              const SizedBox(width: 12),
+              Text(formatRupiah(_transaksi.ongkir)),
+            ],
+          ),
+          if (_perluBukti) ...[
+            const Divider(height: 24),
+            const SelectableText(
+              rekeningTujuan,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.latar,
-      appBar: AppBar(title: const Text('Status Pesanan'), centerTitle: true),
+      appBar: AppBar(title: const Text('Status Pesanan')),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                _transaksi.labelStatus,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.sekunder,
+              Center(
+                child: LencanaStatus(
+                  status: _transaksi.status,
+                  label: _transaksi.labelStatus,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
               Text(_petunjuk, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              _langkah(),
               const SizedBox(height: 16),
               if (_transaksi.status == 'lunas')
                 RepaintBoundary(
@@ -171,69 +281,24 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
                   child: StrukKartu(transaksi: _transaksi),
                 )
               else
-                Card(
-                  color: Colors.white,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        const Text('Total Pembayaran'),
-                        Text(
-                          formatRupiah(_transaksi.total),
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.utama,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        SelectableText(
-                          'No. Pesanan ${_transaksi.id}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        if (_perluBukti) ...[
-                          const Divider(height: 24),
-                          const SelectableText(
-                            rekeningTujuan,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ],
+                _rincian(),
+              if (_perluBukti && _isiBukti != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      _isiBukti!,
+                      height: 200,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Foto bukti bayar',
+                      errorBuilder: (_, _, _) =>
+                          const Text('File ini bukan gambar', textAlign: TextAlign.center),
                     ),
                   ),
                 ),
-              if (_perluBukti) ...[
-                if (_isiBukti != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.memory(
-                        _isiBukti!,
-                        height: 200,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Text('File ini bukan gambar', textAlign: TextAlign.center),
-                      ),
-                    ),
-                  ),
-                _tombol(_isiBukti == null ? 'Pilih Foto Bukti' : 'Ganti Foto',
-                    Icons.photo_library, _pilihBukti, utama: _isiBukti == null),
-                if (_isiBukti != null)
-                  _tombol('Kirim Bukti Bayar', Icons.upload, _kirimBukti),
-              ],
-              if (_midtrans && _transaksi.status == 'menunggu')
-                _tombol('Bayar Sekarang', Icons.open_in_new, _bukaMidtrans),
-              if (_transaksi.belumSelesai && !_perluBukti)
-                _tombol('Cek Status', Icons.refresh, _cekStatus, utama: false),
-              if (_transaksi.status == 'lunas')
-                _tombol('Bagikan Struk', Icons.share, _bagikan),
-              if (_sibuk)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
+              for (final tombol in _tombol)
+                Padding(padding: const EdgeInsets.only(top: 12), child: tombol),
             ],
           ),
         ),
