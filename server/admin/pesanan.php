@@ -2,6 +2,7 @@
 require 'sesi.php';
 require '../midtrans.php';
 wajibLogin();
+$perlu = isset($_GET['perlu']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     cekToken();
@@ -20,24 +21,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Pesanan tunai yang ditolak langsung batal karena tidak ada bukti untuk dikirim ulang
         $stmt = $connection->prepare(
             "UPDATE jual SET status = IF(metode = 'tunai' AND ? = 'ditolak', 'gagal', ?)
-             WHERE order_id = ? AND (status = 'dicek' OR (metode = 'tunai' AND status = 'menunggu'))");
+             WHERE order_id = ? AND " . SYARAT_PERLU_DICEK);
         $stmt->bind_param("sss", $aksi, $aksi, $orderId);
         $stmt->execute();
         if ($stmt->affected_rows) {
             $_SESSION['pesan'] = $aksi === 'lunas' ? 'Pembayaran diterima' : 'Pembayaran ditolak';
         }
     }
-    header('Location: pesanan.php');
+    header('Location: pesanan.php' . ($perlu ? '?perlu=1' : ''));
     exit;
 }
 
 $pesanan = $connection->query(
-    "SELECT j.*, (SELECT GROUP_CONCAT(CONCAT(d.jumlah, 'x ', d.nm_brg) SEPARATOR ', ')
+    "SELECT j.*, k.no_hp, k.alamat, (SELECT GROUP_CONCAT(CONCAT(d.jumlah, 'x ', d.nm_brg) SEPARATOR ', ')
                   FROM detailjual d WHERE d.order_id = j.order_id) AS isi
-     FROM jual j ORDER BY j.waktu DESC LIMIT 200")->fetch_all(MYSQLI_ASSOC);
+     FROM jual j LEFT JOIN konsumen k ON k.id = j.id_konsumen
+     WHERE " . ($perlu ? SYARAT_PERLU_DICEK : '1') . " ORDER BY j.waktu DESC LIMIT 200")->fetch_all(MYSQLI_ASSOC);
 
 kepala('Pesanan');
 ?>
+<nav class="tab">
+    <a href="pesanan.php" <?= $perlu ? '' : 'aria-current="page"' ?>>Semua</a>
+    <a href="pesanan.php?perlu=1" <?= $perlu ? 'aria-current="page"' : '' ?>>Perlu Dicek</a>
+</nav>
 <div class="kartu gulir">
 <table class="pesanan">
     <tr>
@@ -47,7 +53,7 @@ kepala('Pesanan');
     <?php foreach ($pesanan as $p): ?>
     <tr>
         <td><?= e(date('d/m/Y H:i', strtotime($p['waktu']))) ?></td>
-        <td><?= e($p['pembeli']) ?></td>
+        <td class="panjang"><?= e($p['pembeli']) ?><?php if ($p['alamat']): ?><br><small><?= e("{$p['no_hp']}, {$p['alamat']}") ?></small><?php endif ?></td>
         <td class="panjang"><?= e($p['isi']) ?><br><small><?= e("{$p['kurir']} ke {$p['tujuan']}") ?></small></td>
         <td class="angka"><?= rupiah($p['total']) ?></td>
         <td><?= e(ucfirst($p['metode'])) ?>
@@ -72,6 +78,6 @@ kepala('Pesanan');
     </tr>
     <?php endforeach ?>
 </table>
-<?php if (!$pesanan): ?><p>Belum ada pesanan</p><?php endif ?>
+<?php if (!$pesanan): ?><p><?= $perlu ? 'Tidak ada pesanan yang perlu dicek' : 'Belum ada pesanan' ?></p><?php endif ?>
 </div>
 <?php kaki();

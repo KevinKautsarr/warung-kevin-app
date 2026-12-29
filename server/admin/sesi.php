@@ -6,6 +6,9 @@ require __DIR__ . '/../koneksi.php';
 
 $_SESSION['token'] ??= bin2hex(random_bytes(16));
 
+// Transfer yang buktinya sudah dikirim dan pesanan tunai menunggu keputusan admin
+const SYARAT_PERLU_DICEK = "(status = 'dicek' OR (metode = 'tunai' AND status = 'menunggu'))";
+
 // Mengamankan teks sebelum ditampilkan di HTML
 function e($teks)
 {
@@ -44,7 +47,8 @@ function inputToken()
 function kepala($judul)
 {
     $pesan = $_SESSION['pesan'] ?? '';
-    unset($_SESSION['pesan']);
+    $gagal = $_SESSION['pesan_gagal'] ?? '';
+    unset($_SESSION['pesan'], $_SESSION['pesan_gagal']);
     ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -58,9 +62,12 @@ function kepala($judul)
 <body>
 <aside>
     <div class="merek"><img src="logo.png" alt=""> Warung Kevin</div>
-    <a href="index.php" class="<?= $judul === 'Dashboard' ? 'aktif' : '' ?>">Dashboard</a>
-    <a href="produk.php" class="<?= str_contains($judul, 'Produk') ? 'aktif' : '' ?>">Produk</a>
-    <a href="pesanan.php" class="<?= $judul === 'Pesanan' ? 'aktif' : '' ?>">Pesanan</a>
+    <nav>
+        <?php foreach (['index' => 'Dashboard', 'produk' => 'Produk', 'pesanan' => 'Pesanan',
+            'konsumen' => 'Konsumen', 'laporan' => 'Laporan'] as $file => $menu): ?>
+        <a href="<?= $file ?>.php" class="<?= str_contains($judul, $menu) ? 'aktif' : '' ?>"><?= $menu ?></a>
+        <?php endforeach ?>
+    </nav>
 </aside>
 <main>
     <header>
@@ -72,6 +79,7 @@ function kepala($judul)
         </form>
     </header>
     <?php if ($pesan): ?><p class="pesan"><?= e($pesan) ?></p><?php endif ?>
+    <?php if ($gagal): ?><p class="pesan gagal"><?= e($gagal) ?></p><?php endif ?>
     <?php
 }
 

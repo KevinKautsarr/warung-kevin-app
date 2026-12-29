@@ -11,17 +11,9 @@ if ($salah = periksaAkun($d)) {
     kirim(400, ['message' => $salah]);
 }
 
-$hash = password_hash($d['password'], PASSWORD_DEFAULT);
 $connection->begin_transaction();
 try {
-    $stmt = $connection->prepare('INSERT INTO user (user_id, name, password, hak_akses) VALUES (?, ?, ?, 2)');
-    $stmt->bind_param('sss', $d['user_id'], $d['nama'], $hash);
-    $stmt->execute();
-    $idUser = $connection->insert_id;
-    $stmt = $connection->prepare('INSERT INTO konsumen (id_user, nama, no_hp, alamat) VALUES (?, ?, ?, ?)');
-    $stmt->bind_param('isss', $idUser, $d['nama'], $d['no_hp'], $d['alamat']);
-    $stmt->execute();
-    $token = buatToken($connection, $idUser);
+    $token = buatToken($connection, buatAkun($connection, $d));
     $connection->commit();
 } catch (mysqli_sql_exception $e) {
     $connection->rollback();
