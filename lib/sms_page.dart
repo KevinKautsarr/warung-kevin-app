@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'komponen.dart';
+import 'kontak.dart';
 
-// Halaman tampilan SMS (hanya form simulasi, tanpa membuka aplikasi SMS eksternal)
+// Halaman SMS Center: pesan ditulis di sini lalu dikirim dari aplikasi SMS di HP
 class SmsPage extends StatefulWidget {
   const SmsPage({super.key});
 
@@ -10,118 +12,60 @@ class SmsPage extends StatefulWidget {
 }
 
 class _SmsPageState extends State<SmsPage> {
-  // Nomor tujuan default terisi nomor penjual Warung Kevin
-  final _tujuanController = TextEditingController(text: '0812-3456-7890');
-  final _pesanController = TextEditingController();
+  final _pesan = TextEditingController();
+  String? _salah;
 
   @override
   void dispose() {
-    _tujuanController.dispose();
-    _pesanController.dispose();
+    _pesan.dispose();
     super.dispose();
   }
 
-  void _kirimSms() {
-    final pesan = _pesanController.text.trim();
-    if (pesan.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Isi pesan tidak boleh kosong')),
-      );
-      return;
+  void _kirim(String nomor) {
+    final pesan = _pesan.text.trim();
+    setState(() => _salah = pesan.isEmpty ? 'Isi pesan dulu' : null);
+    if (pesan.isNotEmpty) {
+      bukaAtauBeriTahu(context, uriSms(nomor, pesan), 'Aplikasi SMS');
     }
-
-    _pesanController.clear();
-    // Menampilkan SnackBar "Pesan terkirim" sesuai instruksi tugas
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pesan terkirim')),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.latar,
-      appBar: AppBar(
-        title: const Text('SMS Center'),
-        centerTitle: true,
-      ),
-      // Konten dibatasi lebar maksimum 480 px dan diratakan di tengah
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              color: Colors.white,
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.sms_outlined, color: AppColors.sekunder, size: 28),
-                        SizedBox(width: 8),
-                        Text(
-                          'Kirim Pesan SMS',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.sekunder,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Kolom nomor tujuan terisi nomor penjual
-                    TextField(
-                      controller: _tujuanController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nomor Tujuan',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.phone_android, color: AppColors.sekunder),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Kolom isi pesan
-                    TextField(
-                      controller: _pesanController,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Isi Pesan',
-                        hintText: 'Tulis pesan Anda untuk Warung Kevin di sini...',
-                        border: OutlineInputBorder(),
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Tombol Kirim Pesan
-                    ElevatedButton(
-                      onPressed: _kirimSms,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.utama,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text(
-                        'Kirim',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return HalamanKontak(
+      judul: 'SMS Center',
+      isi: (kontak) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Kirim SMS ke Warung Kevin', textAlign: TextAlign.center),
+          TeksSalin(teks: kontak.nomorRapi, disalin: '+${kontak.nomor}', nama: 'nomor'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _pesan,
+            minLines: 3,
+            maxLines: 6,
+            maxLength: 300,
+            onChanged: (_) {
+              if (_salah != null) setState(() => _salah = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'Isi pesan',
+              alignLabelWithHint: true,
+              errorText: _salah,
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          TombolUtama(
+            teks: 'Buka Aplikasi SMS',
+            ikon: Icons.sms,
+            onTekan: () => _kirim(kontak.nomor),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Tekan kirim di aplikasi SMS untuk mengirim pesannya.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.teksRedup),
+          ),
+        ],
       ),
     );
   }

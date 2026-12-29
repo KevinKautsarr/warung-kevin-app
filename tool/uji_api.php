@@ -56,6 +56,8 @@ function ujiAkun()
     cek('admin tidak bisa masuk aplikasi', panggil('POST', 'masuk.php', ['user_id' => 'admin', 'password' => 'admin123'])[0] === 403);
     [$s, $isi] = panggil('GET', 'profil.php', [], $token);
     cek('profil terbaca', $s === 200 && $isi['no_hp'] === '081200000000' && !isset($isi['password']));
+    [$s, $isi] = panggil('GET', 'kontak.php', [], $token);
+    cek('kontak terbaca', $s === 200 && preg_match('/^(62\d+)?$/', $isi['nomor']) && isset($isi['rekening']));
     cek('ganti password butuh password lama', panggil('POST', 'profil.php',
         ['password_lama' => 'salah123', 'password_baru' => 'baru12345'], $token)[0] === 403);
     cek('username milik orang lain ditolak', panggil('POST', 'profil.php',
@@ -133,6 +135,7 @@ cek('folder bukti tidak bisa dibuka', panggil('GET', '../bukti/')[0] === 403);
 
 cek('profil tanpa token ditolak', panggil('GET', 'profil.php')[0] === 401);
 cek('pesan tanpa token ditolak', panggil('POST', 'pesan.php')[0] === 401);
+cek('kontak tanpa token ditolak', panggil('GET', 'kontak.php')[0] === 401);
 cek('riwayat tanpa token ditolak', panggil('GET', 'riwayat.php')[0] === 401);
 cek('token palsu ditolak', panggil('GET', 'profil.php', [], str_repeat('a', 64))[0] === 401);
 

@@ -4,14 +4,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'komponen.dart';
+import 'kontak.dart';
 import 'pesanan_api.dart';
 import 'product.dart';
 import 'riwayat.dart';
 import 'server.dart';
 import 'struk_kartu.dart';
-
-// Rekening contoh untuk transfer manual
-const String rekeningTujuan = 'Bank Contoh 1234567890\na.n. Warung Kevin';
 
 // Halaman untuk membayar pesanan dan melihat statusnya
 class StatusPesananPage extends StatefulWidget {
@@ -242,10 +240,14 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
           ),
           if (_perluBukti) ...[
             const Divider(height: 24),
-            const SelectableText(
-              rekeningTujuan,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.bold),
+            MuatKontak(
+              isi: (kontak) => kontak.rekening.isEmpty
+                  ? const Text(
+                      'Rekening belum diisi admin. Hubungi warung lewat Call Center.',
+                      textAlign: TextAlign.center,
+                    )
+                  : TeksSalin(
+                      teks: kontak.rekening, disalin: kontak.rekening, nama: 'rekening'),
             ),
           ],
         ],
