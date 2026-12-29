@@ -138,12 +138,28 @@ class _PaymentPageState extends State<PaymentPage> {
     }
   }
 
+  // Mengosongkan keranjang lalu kembali ke dashboard
+  Future<void> _hapusPesanan() async {
+    final yakin = await tanya(
+      context,
+      judul: 'Hapus pesanan ini?',
+      pesan: 'Semua menu yang dipilih dikeluarkan dari pesanan.',
+      tombol: 'Hapus Pesanan',
+    );
+    if (yakin && mounted) Navigator.pop(context, true);
+  }
+
   Widget _bagianPesanan() {
     return KartuPutih(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const JudulBagian('Pesanan'),
+          Row(
+            children: [
+              const Expanded(child: JudulBagian('Pesanan')),
+              TextButton(onPressed: _hapusPesanan, child: const Text('Hapus')),
+            ],
+          ),
           for (final item in widget.pesanan)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),

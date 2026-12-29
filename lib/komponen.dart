@@ -348,3 +348,30 @@ class KartuPutih extends StatelessWidget {
         child: Padding(padding: const EdgeInsets.all(16), child: child),
       );
 }
+
+// Dialog pertanyaan, mengembalikan true jika tombol setuju ditekan
+Future<bool> tanya(
+  BuildContext context, {
+  required String judul,
+  required String pesan,
+  required String tombol,
+}) async {
+  final jawaban = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(judul),
+      content: Text(pesan),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog, false),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(dialog, true),
+          child: Text(tombol),
+        ),
+      ],
+    ),
+  );
+  return jawaban ?? false;
+}

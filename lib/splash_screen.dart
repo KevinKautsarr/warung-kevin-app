@@ -50,10 +50,10 @@ class _SplashScreenState extends State<SplashScreen>
     // Mulai muat sesi login BERSAMAAN dengan animasi (paralel)
     _sesiFuture = Sesi.muat();
 
-    // ── Kontroler animasi: total 1.8 detik ──────────────────────────────────
+    // ── Kontroler animasi: total 1,5 detik ──────────────────────────────────
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 1500),
     );
 
     // Logo fade
@@ -124,13 +124,13 @@ class _SplashScreenState extends State<SplashScreen>
 
   // Mulai animasi dan tunggu PARALEL: animasi selesai & sesi dimuat
   Future<void> _mulaiSplash() async {
-    // Jalankan animasi (1.8 detik) dan sesi secara bersamaan (tipe eksplisit agar Dart tidak salah infer)
+    // Jalankan animasi (1,5 detik) dan sesi secara bersamaan (tipe eksplisit agar Dart tidak salah infer)
     await Future.wait<dynamic>([
       _controller.forward(),
       _sesiFuture,
     ]);
 
-    // Tambah jeda singkat agar splash tidak terlalu kilat (total ≤ 2.5 detik)
+    // Tambah jeda singkat agar splash tidak terlalu kilat (total 2 detik)
     await Future.delayed(const Duration(milliseconds: 500));
 
     if (!mounted) return;
@@ -280,7 +280,7 @@ class _SplashScreenState extends State<SplashScreen>
                       'Ikan Bakar Segar',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.teksUtama.withAlpha(153), // abu-abu tua
+                        color: AppColors.teksRedup,
                         letterSpacing: 0.4,
                       ),
                     ),
@@ -319,8 +319,8 @@ class _SplashScreenState extends State<SplashScreen>
                     Text(
                       'v1.0',
                       style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.teksUtama.withAlpha(100),
+                        fontSize: 12,
+                        color: AppColors.teksRedup,
                         letterSpacing: 0.6,
                       ),
                     ),

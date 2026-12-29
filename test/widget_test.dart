@@ -4,101 +4,154 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kevin/dashboard_page.dart';
+import 'package:warung_kevin/detail_page.dart';
 import 'package:warung_kevin/gambar_produk.dart';
 import 'package:warung_kevin/main.dart';
+import 'package:warung_kevin/payment_page.dart';
 import 'package:warung_kevin/produk_api.dart';
+import 'package:warung_kevin/tema.dart';
 
-const jsonBarang = '''
+const jsonProduk = '''
 [
-  {"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 25000, "deskripsi": "Nila", "kategori": "Menu Ikan", "gambar": ""},
+  {"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 25000, "deskripsi": "Nila dengan bumbu kecap", "kategori": "Menu Ikan", "gambar": ""},
   {"kd_brg": "B-0002", "nm_brg": "Gurame Bakar", "harga": 35000.0, "deskripsi": null, "kategori": "Menu Ikan", "gambar": null}
 ]''';
 
-// Membuka dashboard dengan jawaban API tiruan
+void jawab(String isi, [int status = 200]) =>
+    ProdukApi.client = MockClient((request) async => request.url.path.endsWith('/produk.php')
+        ? http.Response(isi, status)
+        : http.Response('{"message": "salah alamat"}', 404));
+
 Future<void> bukaDashboard(WidgetTester tester, {int status = 200}) async {
-  ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, status));
-  await tester.pumpWidget(const MaterialApp(home: DashboardPage()));
+  jawab(jsonProduk, status);
+  await tester.pumpWidget(MaterialApp(theme: temaWarung(), home: const DashboardPage()));
   await tester.pumpAndSettle();
 }
 
+bool bayarAktif(WidgetTester tester) =>
+    tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Bayar')).enabled;
+
 void main() {
-  setUp(() {
-    ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, 200));
+  testWidgets('Splash menyambut paling lama 2 detik lalu membuka halaman masuk', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MyApp());
+    expect(find.text('Selamat Datang di'), findsOneWidget);
+    expect(find.text('Warung Kevin'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum punya akun? Registrasi'), findsOneWidget);
   });
 
-  testWidgets('Muat ulang memperbarui produk, harga, dan pesanan',
-      (WidgetTester tester) async {
+  testWidgets('Ketuk gambar menambah total', (tester) async {
+    await bukaDashboard(tester);
+    await tester.tap(find.byType(GambarProduk).first);
+    await tester.tap(find.byType(GambarProduk).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Rp. 50.000'), findsOneWidget);
+    expect(find.text('Total (2 item)'), findsOneWidget);
+    expect(find.byType(DashboardPage), findsOneWidget);
+  });
+
+  testWidgets('Ketuk nama membuka deskripsi', (tester) async {
+    await bukaDashboard(tester);
+    await tester.tap(find.text('Nila Bakar Kecap'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailPage), findsOneWidget);
+    expect(find.text('Nila dengan bumbu kecap'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tambah Nila Bakar Kecap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Tambah ke Total'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total (2 item)'), findsOneWidget);
+  });
+
+  testWidgets('Tombol + dan - punya label pembaca layar dan cukup besar', (tester) async {
+    await bukaDashboard(tester);
+    final tambah = find.byTooltip('Tambah Nila Bakar Kecap');
+    expect(find.byTooltip('Kurangi Nila Bakar Kecap'), findsNothing);
+    await tester.tap(tambah);
+    await tester.pumpAndSettle();
+    final kurang = find.byTooltip('Kurangi Nila Bakar Kecap');
+    for (final tombol in [tambah, kurang]) {
+      final ukuran = tester
+          .getSize(find.ancestor(of: tombol, matching: find.byType(IconButton)).first);
+      expect(ukuran.width, greaterThanOrEqualTo(48));
+      expect(ukuran.height, greaterThanOrEqualTo(48));
+    }
+    await tester.tap(kurang);
+    await tester.pumpAndSettle();
+    expect(bayarAktif(tester), isFalse);
+  });
+
+  testWidgets('Tanpa pesanan tombol Bayar tidak aktif, dengan pesanan membuka pembayaran',
+      (tester) async {
+    await bukaDashboard(tester);
+    expect(bayarAktif(tester), isFalse);
+    await tester.tap(find.byType(GambarProduk).first);
+    await tester.pumpAndSettle();
+    expect(bayarAktif(tester), isTrue);
+    // Sesuai soal, tulisan total juga bisa diketuk
+    await tester.tap(find.text('Total (1 item)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PaymentPage), findsOneWidget);
+
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus Pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardPage), findsOneWidget);
+    expect(find.text('Rp. 0'), findsOneWidget);
+  });
+
+  testWidgets('Menu berisi semua pilihan dari soal', (tester) async {
+    await bukaDashboard(tester);
+    expect(find.byTooltip('Riwayat Pesanan'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    for (final menu in [
+      'Call Center', 'SMS Center', 'Lokasi / Maps', 'Update User & Password', 'Logout',
+    ]) {
+      expect(find.text(menu), findsOneWidget);
+    }
+  });
+
+  testWidgets('Tarik ke bawah memperbarui produk, harga, dan pesanan', (tester) async {
     await bukaDashboard(tester);
     await tester.tap(find.byType(GambarProduk).first);
     await tester.tap(find.byType(GambarProduk).last);
-    await tester.pump();
-    expect(find.text('Total : Rp. 60.000'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Rp. 60.000'), findsOneWidget);
 
     // Di server: harga B-0001 berubah dan B-0002 dihapus
-    ProdukApi.client = MockClient((_) async => http.Response(
-        '[{"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 27000}]', 200));
-    await tester.tap(find.byIcon(Icons.refresh));
+    jawab('[{"kd_brg": "B-0001", "nm_brg": "Nila Bakar Kecap", "harga": 27000}]');
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Gurame Bakar'), findsNothing);
-    expect(find.text('Total : Rp. 27.000'), findsOneWidget);
+    expect(find.text('Total (1 item)'), findsOneWidget);
+    expect(find.text('Rp. 27.000'), findsNWidgets(2));
   });
 
-  testWidgets('Dashboard memberi tahu jika server tidak bisa dihubungi',
-      (WidgetTester tester) async {
+  testWidgets('Gagal memuat produk punya tombol Coba Lagi', (tester) async {
     await bukaDashboard(tester, status: 500);
-    expect(find.text('Tidak dapat terhubung ke server'), findsOneWidget);
-
-    ProdukApi.client = MockClient((_) async => http.Response(jsonBarang, 200));
+    expect(find.text('Menu gagal dimuat'), findsOneWidget);
+    jawab(jsonProduk);
     await tester.tap(find.text('Coba Lagi'));
     await tester.pumpAndSettle();
     expect(find.text('Nila Bakar Kecap'), findsOneWidget);
   });
 
-  testWidgets('App smoke test - splash screen shows store name and routes to login',
-      (WidgetTester tester) async {
-    // Inisialisasi mock SharedPreferences dengan status belum login
-    SharedPreferences.setMockInitialValues({});
-
-    // Membangun widget aplikasi MyApp
-    await tester.pumpWidget(const MyApp());
-
-    // Verifikasi elemen splash: sambutan, nama toko, dan tagline
-    expect(find.text('Selamat Datang di'), findsOneWidget);
-    expect(find.text('Warung Kevin'), findsOneWidget);
-    expect(find.text('Ikan Bakar Segar'), findsOneWidget);
-
-    // Pompa waktu 3 detik agar splash selesai (animasi 1.8s + jeda 0.5s)
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
-
-    // Karena belum login, setelah splash screen harus menuju halaman Login / Registrasi
-    expect(find.text('Warung Kevin'), findsWidgets);
-    expect(find.text('Belum punya akun? Registrasi'), findsOneWidget);
-  });
-
-  testWidgets('Dashboard renders grid products and total bar',
-      (WidgetTester tester) async {
+  testWidgets('Dashboard muat di 360x640 dengan huruf 1,3 kali', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
     await bukaDashboard(tester);
-
-    // Verifikasi produk muncul di layar
-    expect(find.text('Nila Bakar Kecap'), findsOneWidget);
-    expect(find.text('Gurame Bakar'), findsOneWidget);
-    expect(find.text('Total : Rp. 0'), findsOneWidget);
-    expect(find.text('Pilih menu untuk mulai memesan'), findsOneWidget);
-  });
-
-  testWidgets('Tapping product image in Dashboard displays stepper and increments total',
-      (WidgetTester tester) async {
-    await bukaDashboard(tester);
-
-    // Ketuk produk pertama
     await tester.tap(find.byType(GambarProduk).first);
-    await tester.pump();
-
-    // Verifikasi stepper muncul (angka '1' dan ikon add/remove) dan Total bertambah
-    expect(find.text('1'), findsOneWidget);
-    expect(find.byIcon(Icons.remove), findsOneWidget);
-    expect(find.byIcon(Icons.add), findsOneWidget);
-    expect(find.text('Total : Rp. 25.000'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nila Bakar Kecap'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

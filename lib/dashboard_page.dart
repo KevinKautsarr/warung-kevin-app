@@ -3,7 +3,8 @@ import 'akun_api.dart';
 import 'app_colors.dart';
 import 'call_center_page.dart';
 import 'detail_page.dart';
-import 'gambar_produk.dart';
+import 'kartu_produk.dart';
+import 'komponen.dart';
 import 'main.dart';
 import 'maps_page.dart';
 import 'payment_page.dart';
@@ -14,7 +15,7 @@ import 'riwayat_page.dart';
 import 'sms_page.dart';
 import 'update_user_page.dart';
 
-// Halaman utama Dashboard toko dengan Grid 2 kolom produk
+// Halaman utama berisi menu warung dan total belanja
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
@@ -23,22 +24,17 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  // Kunci ScaffoldMessenger lokal agar SnackBar penambahan menu hanya muncul di Dashboard
-  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  // Bernilai null selama produk belum selesai dimuat
+  List<Product>? _produk;
+  bool _gagal = false;
+  String _kategori = 'Semua';
 
-  // Total nominal belanja yang dihitung secara dinamis
-  int total = 0;
+  // Jumlah pesanan per kode produk
+  final Map<String, int> _jumlah = {};
 
-  // Kategori menu yang sedang dipilih pada filter ('Semua', 'Menu Ikan', 'Minuman')
-  String _kategoriTerpilih = 'Semua';
-
-  // Menyimpan jumlah pesanan per kode produk (Map<String, int>)
-  final Map<String, int> _jumlahPesanan = {};
-
-  // Daftar produk yang dibaca dari MySQL lewat REST API
-  List<Product> _daftarProduk = [];
-  bool _memuatProduk = true;
-  bool _gagalMemuat = false;
+  int get _total => (_produk ?? [])
+      .fold(0, (total, p) => total + (_jumlah[p.kode] ?? 0) * p.harga);
+  int get _jumlahItem => _jumlah.values.fold(0, (a, b) => a + b);
 
   @override
   void initState() {
@@ -46,759 +42,309 @@ class _DashboardPageState extends State<DashboardPage> {
     _muatProduk();
   }
 
-  // Membaca produk dari MySQL, dipanggil saat dashboard dibuka dan saat dimuat ulang
+  // Membaca produk dari server saat dashboard dibuka dan saat ditarik ke bawah
   Future<void> _muatProduk() async {
+    if (_gagal) setState(() => _gagal = false);
     try {
       final data = await ProdukApi.getAllProduk();
       if (!mounted) return;
       setState(() {
-        _daftarProduk = data;
-        _memuatProduk = false;
-        _gagalMemuat = false;
+        _produk = data;
         // Produk yang sudah dihapus ikut dikeluarkan dari pesanan
-        final kodeTersedia = data.map((p) => p.kode).toSet();
-        _jumlahPesanan.removeWhere((kode, _) => !kodeTersedia.contains(kode));
-        total = _hitungTotal();
+        final tersedia = data.map((p) => p.kode).toSet();
+        _jumlah.removeWhere((kode, _) => !tersedia.contains(kode));
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _memuatProduk = false;
-        _gagalMemuat = true;
-      });
-      // Jika daftar lama masih tampil, cukup beri tahu lewat SnackBar
-      if (_daftarProduk.isNotEmpty) {
-        _messengerKey.currentState?.showSnackBar(
-          const SnackBar(content: Text('Tidak dapat terhubung ke server')),
-        );
-      }
-    }
-  }
-
-  // Daftar produk yang ditampilkan sesuai filter kategori terpilih
-  List<Product> get _produkTerfilter {
-    if (_kategoriTerpilih == 'Semua') {
-      return _daftarProduk;
-    }
-    return _daftarProduk.where((p) => p.kategori == _kategoriTerpilih).toList();
-  }
-
-  // Menghitung ulang total belanja (qty x harga) untuk memastikan nilai selalu tepat dan tidak pernah negatif
-  int _hitungTotal() {
-    int subtotal = 0;
-    for (final produk in _daftarProduk) {
-      subtotal += (_jumlahPesanan[produk.kode] ?? 0) * produk.harga;
-    }
-    return subtotal < 0 ? 0 : subtotal;
-  }
-
-  // Menambah kuantitas produk ke pesanan (parameter jumlah opsional, default 1)
-  void _tambahItem(Product produk, [int jumlah = 1]) {
-    setState(() {
-      _jumlahPesanan[produk.kode] = (_jumlahPesanan[produk.kode] ?? 0) + jumlah;
-      total = _hitungTotal();
-    });
-  }
-
-  // Mengurangi 1 kuantitas produk; jika mencapai 0, produk dihapus dari pesanan dan stepper hilang
-  void _kurangItem(Product produk) {
-    setState(() {
-      final saatIni = _jumlahPesanan[produk.kode] ?? 0;
-      if (saatIni > 1) {
-        _jumlahPesanan[produk.kode] = saatIni - 1;
+      if (_produk == null) {
+        setState(() => _gagal = true);
       } else {
-        _jumlahPesanan.remove(produk.kode);
+        // Daftar lama tetap tampil, cukup beri tahu
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Menu gagal diperbarui, periksa internet Anda')),
+        );
       }
-      total = _hitungTotal();
+    }
+  }
+
+  void _tambah(Product produk, [int jumlah = 1]) => setState(
+      () => _jumlah[produk.kode] = (_jumlah[produk.kode] ?? 0) + jumlah);
+
+  void _kurang(Product produk) {
+    setState(() {
+      final sisa = (_jumlah[produk.kode] ?? 0) - 1;
+      if (sisa > 0) {
+        _jumlah[produk.kode] = sisa;
+      } else {
+        _jumlah.remove(produk.kode);
+      }
     });
   }
 
-  // Dialog konfirmasi untuk mengosongkan seluruh pesanan
-  void _konfirmasiKosongkan() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Kosongkan Pesanan?'),
-        content: const Text('Semua menu yang dipilih akan dihapus dari pesanan.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _jumlahPesanan.clear();
-                total = 0;
-              });
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Pesanan berhasil dikosongkan')),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Kosongkan'),
-          ),
-        ],
-      ),
-    );
+  Future<T?> _buka<T>(Widget halaman) =>
+      Navigator.push<T>(context, MaterialPageRoute(builder: (_) => halaman));
+
+  Future<void> _bukaDetail(Product produk) async {
+    final tambah = await _buka<int>(
+        DetailPage(product: produk, jumlahDipesan: _jumlah[produk.kode] ?? 0));
+    if (tambah != null && mounted) _tambah(produk, tambah);
   }
 
-  // Navigasi ke halaman form pembayaran saat bar Total di bawah diketuk
-  Future<void> _bukaHalamanPembayaran() async {
-    // Sembunyikan notifikasi SnackBar agar tidak terbawa ke halaman pembayaran
-    _messengerKey.currentState?.clearSnackBars();
+  Future<void> _bukaPembayaran() async {
+    final selesai = await _buka<bool>(PaymentPage(
+      total: _total,
+      pesanan: [
+        for (final p in _produk!)
+          if ((_jumlah[p.kode] ?? 0) > 0)
+            ItemRiwayat(kode: p.kode, nama: p.nama, harga: p.harga, jumlah: _jumlah[p.kode]!),
+      ],
+    ));
+    // Pesanan sudah dibuat atau dihapus, jadi keranjang dikosongkan
+    if (selesai == true && mounted) setState(_jumlah.clear);
+  }
 
-    final bool? lunas = await Navigator.push<bool>(
+  Future<void> _logout() async {
+    final yakin = await tanya(
       context,
-      MaterialPageRoute(
-        builder: (_) => PaymentPage(
-          total: total,
-          pesanan: [
-            for (final produk in _daftarProduk)
-              if ((_jumlahPesanan[produk.kode] ?? 0) > 0)
-                ItemRiwayat(
-                  kode: produk.kode,
-                  nama: produk.nama,
-                  harga: produk.harga,
-                  jumlah: _jumlahPesanan[produk.kode]!,
-                ),
-          ],
-        ),
-      ),
+      judul: 'Keluar dari akun?',
+      pesan: 'Pesanan yang belum dibayar tetap tersimpan di Riwayat Pesanan.',
+      tombol: 'Keluar',
     );
-
-    // Jika pembayaran berhasil, reset total belanja dan jumlah pesanan ke 0
-    if (lunas == true) {
-      setState(() {
-        total = 0;
-        _jumlahPesanan.clear();
-      });
-    }
+    if (!yakin) return;
+    AkunApi.keluar();
+    keHalamanMasuk();
   }
 
-  // Dialog konfirmasi sebelum melakukan logout
-  void _konfirmasiLogout() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.logout, color: AppColors.utama),
-            SizedBox(width: 8),
-            Text('Konfirmasi Logout'),
-          ],
-        ),
-        content: const Text('Apakah Anda yakin ingin keluar dari akun?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              AkunApi.keluar();
-              keHalamanMasuk();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.utama,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Keluar'),
-          ),
+  PopupMenuItem<VoidCallback> _menu(IconData ikon, String teks, VoidCallback aksi,
+      {Color warna = AppColors.sekunder}) {
+    return PopupMenuItem(
+      value: aksi,
+      child: Row(
+        children: [
+          Icon(ikon, color: warna),
+          const SizedBox(width: 12),
+          Flexible(child: Text(teks, style: TextStyle(color: warna))),
         ],
       ),
     );
   }
 
-  // Pengendali aksi menu popup di pojok kanan atas
-  void _pilihMenu(String pilihan) {
-    // Bersihkan SnackBar sebelum berpindah ke halaman menu
-    _messengerKey.currentState?.clearSnackBars();
-    switch (pilihan) {
-      case 'call':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const CallCenterPage()),
-        );
-        break;
-      case 'sms':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const SmsPage()),
-        );
-        break;
-      case 'maps':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const MapsPage()),
-        );
-        break;
-      case 'riwayat':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const RiwayatPage()),
-        );
-        break;
-      case 'update':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const UpdateUserPage()),
-        );
-        break;
-      case 'logout':
-        _konfirmasiLogout();
-        break;
+  AppBar _appBar() {
+    return AppBar(
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              'assets/images/logo_icon.png',
+              width: 40,
+              height: 40,
+              excludeFromSemantics: true,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Flexible(child: Text('Warung Kevin', overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Riwayat Pesanan',
+          icon: const Icon(Icons.receipt_long),
+          onPressed: () => _buka(const RiwayatPage()),
+        ),
+        PopupMenuButton<VoidCallback>(
+          tooltip: 'Menu lainnya',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (aksi) => aksi(),
+          itemBuilder: (_) => [
+            _menu(Icons.phone, 'Call Center', () => _buka(const CallCenterPage())),
+            _menu(Icons.sms, 'SMS Center', () => _buka(const SmsPage())),
+            _menu(Icons.location_on, 'Lokasi / Maps', () => _buka(const MapsPage())),
+            _menu(Icons.person, 'Update User & Password', () => _buka(const UpdateUserPage())),
+            const PopupMenuDivider(),
+            _menu(Icons.logout, 'Logout', _logout, warna: AppColors.bahaya),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _pilihanKategori() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Row(
+        children: [
+          for (final kategori in daftarKategori)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(kategori),
+                labelStyle: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: _kategori == kategori ? Colors.white : AppColors.sekunder,
+                ),
+                selected: _kategori == kategori,
+                selectedColor: AppColors.utama,
+                backgroundColor: Colors.white,
+                showCheckmark: false,
+                side: BorderSide(
+                  color: _kategori == kategori ? AppColors.utama : AppColors.sekunder,
+                ),
+                onSelected: (_) => setState(() => _kategori = kategori),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Isi di bawah pilihan kategori: gagal, kosong, memuat, atau daftar produk
+  Widget _isi(double lebar) {
+    final tampil = _produk
+        ?.where((p) => _kategori == 'Semua' || p.kategori == _kategori)
+        .toList();
+    if (_gagal) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: KeadaanKosong(
+          ikon: Icons.cloud_off,
+          judul: 'Menu gagal dimuat',
+          pesan: 'Periksa internet Anda, lalu coba lagi.',
+          tombol: 'Coba Lagi',
+          onTekan: _muatProduk,
+        ),
+      );
     }
+    if (tampil != null && tampil.isEmpty) {
+      return const SliverFillRemaining(
+        hasScrollBody: false,
+        child: KeadaanKosong(
+          ikon: Icons.restaurant_menu,
+          judul: 'Belum ada menu',
+          pesan: 'Menu di kategori ini belum tersedia.',
+        ),
+      );
+    }
+
+    // Lebar layar dikurangi jarak kiri, tengah, dan kanan
+    final tinggiKartu = KartuProduk.tinggi(context, (lebar - 36) / 2);
+    return SliverPadding(
+      padding: const EdgeInsets.all(12),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisExtent: tinggiKartu,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+        ),
+        itemCount: tampil?.length ?? 6,
+        itemBuilder: (_, i) {
+          if (tampil == null) return Kerangka(tinggi: tinggiKartu);
+          final produk = tampil[i];
+          return KartuProduk(
+            key: ValueKey(produk.kode),
+            produk: produk,
+            jumlah: _jumlah[produk.kode] ?? 0,
+            onTambah: () => _tambah(produk),
+            onKurang: () => _kurang(produk),
+            onDetail: () => _bukaDetail(produk),
+          );
+        },
+      ),
+    );
+  }
+
+  // Total belanja, bisa diketuk untuk membuka pembayaran
+  Widget _barTotal() {
+    final adaPesanan = _jumlahItem > 0;
+    return Material(
+      color: AppColors.aksen,
+      elevation: 8,
+      child: SafeArea(
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: adaPesanan ? _bukaPembayaran : null,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              adaPesanan ? 'Total ($_jumlahItem item)' : 'Total',
+                              style: const TextStyle(color: AppColors.teksUtama),
+                            ),
+                            // Angka total bergerak naik atau turun sebentar
+                            TweenAnimationBuilder<int>(
+                              tween: IntTween(end: _total),
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 200),
+                              builder: (_, nilai, _) => Text(
+                                formatRupiah(nilai),
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.teksUtama,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: TombolUtama(
+                      teks: 'Bayar',
+                      ikon: Icons.arrow_forward,
+                      onTekan: adaPesanan ? _bukaPembayaran : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // ScaffoldMessenger lokal agar notifikasi SnackBar penambahan produk hanya muncul di Dashboard
-    return ScaffoldMessenger(
-      key: _messengerKey,
-      child: Scaffold(
-      backgroundColor: AppColors.latar,
-      appBar: AppBar(
-        centerTitle: true,
-        toolbarHeight: 64,
-        // Judul AppBar berupa Row: logo bulat + nama toko, dirata-tengahkan
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Logo kecil di AppBar dengan border putih tipis dan bayangan halus
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white, width: 1.5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  'assets/images/logo_icon.png',
-                  width: 42,
-                  height: 42,
-                  fit: BoxFit.cover,
-                  // Fallback ikon jika logo_icon.png gagal dimuat
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: AppColors.latar,
-                    child: const Icon(
-                      Icons.restaurant,
-                      size: 22,
-                      color: AppColors.sekunder,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Nama toko — Flexible agar tidak terpotong di layar sempit
-            const Flexible(
-              child: Text(
-                'Warung Kevin',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Muat Ulang',
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: _muatProduk,
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            onSelected: _pilihMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'call',
-                child: Row(
-                  children: [
-                    Icon(Icons.phone, color: AppColors.sekunder, size: 20),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('Call Center')),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'sms',
-                child: Row(
-                  children: [
-                    Icon(Icons.sms, color: AppColors.sekunder, size: 20),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('SMS Center')),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'maps',
-                child: Row(
-                  children: [
-                    Icon(Icons.location_on, color: AppColors.sekunder, size: 20),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('Lokasi / Maps')),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'riwayat',
-                child: Row(
-                  children: [
-                    Icon(Icons.receipt_long_outlined, color: AppColors.sekunder, size: 20),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('Riwayat Pesanan')),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'update',
-                child: Row(
-                  children: [
-                    Icon(Icons.person, color: AppColors.sekunder, size: 20),
-                    SizedBox(width: 10),
-                    Flexible(child: Text('Update User & Password')),
-                  ],
-                ),
-              ),
-              PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    Icon(Icons.logout, color: Colors.red, size: 20),
-                    SizedBox(width: 10),
-                    Text('Logout', style: TextStyle(color: Colors.red)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      // Konten utama dibatasi lebar maksimum 480 px dan diratakan di tengah
-      body: Center(
+    return Scaffold(
+      appBar: _appBar(),
+      bottomNavigationBar: _barTotal(),
+      body: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          // LayoutBuilder untuk mengukur lebar kartu aktual di berbagai ukuran layar (HP & desktop)
           child: LayoutBuilder(
-            builder: (context, constraints) {
-              // ── Perhitungan Tinggi Kartu yang Responsif ───────────────────
-              // Lebar kartu dihitung dari lebar kontainer aktual (maks 480 px)
-              // dikurangi padding kiri-kanan (12 x 2 = 24) dan jarak antar kartu (12), lalu dibagi 2
-              // Tinggi kartu = (lebar kartu / rasio foto) + tinggi tetap area teks & padding bawah (76 px)
-              const double rasioFoto = 1.25;
-              const double tinggiAreaTeks = 76.0;
-              final double lebarKartu = (constraints.maxWidth - 24 - 12) / 2;
-              final double tinggiKartu = (lebarKartu / rasioFoto) + tinggiAreaTeks;
-
-              // Tarik ke bawah untuk memuat ulang produk dari server
-              return RefreshIndicator(
-                onRefresh: _muatProduk,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    // Bagian 1: SliverToBoxAdapter berisi teks petunjuk yang ikut ter-scroll
-                    SliverToBoxAdapter(
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        color: Colors.orange.shade50,
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.info_outline, size: 16, color: AppColors.utama),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Ketuk gambar untuk menambah pesanan, ketuk nama untuk melihat detail.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.teksUtama,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    // Bagian 1.5: Baris ChoiceChip horizontal filter kategori (Semua, Menu Ikan, Minuman)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: daftarKategori.map((kategori) {
-                              final bool terpilih = _kategoriTerpilih == kategori;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(
-                                    kategori,
-                                    style: TextStyle(
-                                      color: terpilih ? Colors.white : AppColors.sekunder,
-                                      fontWeight: terpilih ? FontWeight.bold : FontWeight.w500,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  selected: terpilih,
-                                  selectedColor: AppColors.utama,
-                                  backgroundColor: Colors.white,
-                                  showCheckmark: false,
-                                  side: BorderSide(
-                                    color: terpilih ? AppColors.utama : AppColors.sekunder,
-                                    width: 1,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  onSelected: (selected) {
-                                    // Mengganti kategori filter tanpa mereset pesanan / total
-                                    if (selected && _kategoriTerpilih != kategori) {
-                                      setState(() {
-                                        _kategoriTerpilih = kategori;
-                                      });
-                                    }
-                                  },
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Tampilan saat produk sedang dimuat atau belum ada produk
-                    if (_memuatProduk || _produkTerfilter.isEmpty)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(40),
-                          child: Center(
-                            child: _memuatProduk
-                                ? const CircularProgressIndicator()
-                                : _gagalMemuat && _daftarProduk.isEmpty
-                                    ? Column(
-                                        children: [
-                                          const Text('Tidak dapat terhubung ke server'),
-                                          const SizedBox(height: 12),
-                                          ElevatedButton(
-                                            onPressed: _muatProduk,
-                                            child: const Text('Coba Lagi'),
-                                          ),
-                                        ],
-                                      )
-                                    : const Text('Belum ada produk'),
-                          ),
-                        ),
-                      ),
-
-                    // Bagian 2: SliverPadding & SliverGrid (2 kolom) berisi kartu produk
-                    SliverPadding(
-                      padding: const EdgeInsets.all(12),
-                      sliver: SliverGrid(
-                        // mainAxisExtent dihitung dinamis dari lebar kartu agar kartu pas tanpa ruang kosong
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisExtent: tinggiKartu,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final produk = _produkTerfilter[index];
-                            final int qty = _jumlahPesanan[produk.kode] ?? 0;
-
-                            // Transisi halus (200 ms) saat filter kategori berganti
-                            return AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              transitionBuilder: (child, animation) =>
-                                  FadeTransition(opacity: animation, child: child),
-                              child: Card(
-                                key: ValueKey('${_kategoriTerpilih}_${produk.kode}'),
-                                color: Colors.white,
-                                elevation: 3,
-                                clipBehavior: Clip.antiAlias, // agar foto langsung terpotong oleh sudut kartu
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Ketuk GAMBAR -> Total belanja bertambah (setState)
-                                  // Jika qty > 0, terdapat kontrol stepper overlay berbentuk pil di bagian bawah foto
-                                  InkWell(
-                                    onTap: () => _tambahItem(produk),
-                                    child: Stack(
-                                      alignment: Alignment.center,
-                                      children: [
-                                        // AspectRatio 1.25 agar foto proporsional tanpa ruang kosong
-                                        AspectRatio(
-                                          aspectRatio: 1.25,
-                                          child: GambarProduk(gambar: produk.gambar),
-                                        ),
-                                        // Stepper overlay (- qty +) di bagian bawah foto bila qty > 0
-                                        if (qty > 0)
-                                          Positioned(
-                                            bottom: 6,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 4, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white,
-                                                borderRadius: BorderRadius.circular(20),
-                                                boxShadow: const [
-                                                  BoxShadow(
-                                                    color: Colors.black26,
-                                                    blurRadius: 4,
-                                                    offset: Offset(0, 2),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  // Tombol "-" untuk mengurangi qty pesanan
-                                                  InkWell(
-                                                    onTap: () => _kurangItem(produk),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    child: const Padding(
-                                                      padding: EdgeInsets.symmetric(
-                                                          horizontal: 6, vertical: 2),
-                                                      child: Icon(
-                                                        Icons.remove,
-                                                        size: 16,
-                                                        color: AppColors.utama,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  // Angka jumlah kuantitas pesanan
-                                                  Padding(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                                                    child: Text(
-                                                      '$qty',
-                                                      style: const TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: AppColors.teksUtama,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  // Tombol "+" untuk menambah qty pesanan
-                                                  InkWell(
-                                                    onTap: () => _tambahItem(produk),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    child: const Padding(
-                                                      padding: EdgeInsets.symmetric(
-                                                          horizontal: 6, vertical: 2),
-                                                      child: Icon(
-                                                        Icons.add,
-                                                        size: 16,
-                                                        color: AppColors.utama,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  const SizedBox(height: 6),
-
-                                  // Ketuk NAMA produk -> Membuka halaman detail produk (1 baris, tebal, tanpa garis bawah + ikon info)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(6),
-                                      onTap: () async {
-                                        _messengerKey.currentState?.clearSnackBars();
-                                        // Buka halaman detail dengan parameter jumlah pesanan saat ini
-                                        final int? tambah = await Navigator.push<int>(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => DetailPage(
-                                              product: produk,
-                                              jumlahDipesan: _jumlahPesanan[produk.kode] ?? 0,
-                                            ),
-                                          ),
-                                        );
-                                        // Jika kuantitas dari halaman detail valid (> 0), tambahkan ke total
-                                        if (tambah != null && tambah > 0) {
-                                          _tambahItem(produk, tambah);
-                                        }
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                produk.nama,
-                                                textAlign: TextAlign.center,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.sekunder,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            const Icon(
-                                              Icons.info_outline,
-                                              size: 14,
-                                              color: AppColors.sekunder,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  const SizedBox(height: 6),
-
-                                  // Label harga dengan aksen kuning lemon dan padding bawah sekitar 12 px
-                                  Container(
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.aksen,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      formatRupiah(produk.harga),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.teksUtama,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              ),
-                            );
-                          },
-                          childCount: _produkTerfilter.length,
-                        ),
-                      ),
-                    ),
-
-                    // Bagian 3: Padding bawah sekitar 24 px di akhir daftar produk
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 24),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-      // Bar Total di bagian bawah dengan aksi pembayaran dan ikon hapus pesanan
-      // Tingginya mengikuti isi agar tidak terpotong saat huruf di HP dibesarkan
-      bottomNavigationBar: Container(
-        color: AppColors.aksen,
-        child: SafeArea(
-          child: Align(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480, minHeight: 64),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    // Ikon tempat sampah untuk mengosongkan pesanan
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, color: AppColors.teksUtama),
-                      tooltip: 'Kosongkan Pesanan',
-                      onPressed: total > 0 ? _konfirmasiKosongkan : null,
-                    ),
-                    // Ketuk Total -> Navigasi ke halaman form pembayaran (hanya aktif jika total > 0)
-                    Expanded(
-                      child: InkWell(
-                        onTap: total > 0 ? _bukaHalamanPembayaran : null,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Total : ${formatRupiah(total)}',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.teksUtama,
-                              ),
-                            ),
-                            if (total > 0)
-                              const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Ketuk untuk bayar',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.teksUtama,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_forward_ios,
-                                    size: 10,
-                                    color: AppColors.teksUtama,
-                                  ),
-                                ],
-                              )
-                            else
-                              Text(
-                                'Pilih menu untuk mulai memesan',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.teksUtama.withAlpha(179), // Opacity sekitar 0.7 agar lebih jelas terbaca
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // Ruang penyeimbang agar area teks Total tetap tepat di tengah
-                    const SizedBox(width: 48),
-                  ],
-                ),
+            builder: (_, ukuran) => RefreshIndicator(
+              onRefresh: _muatProduk,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(child: _pilihanKategori()),
+                  _isi(ukuran.maxWidth),
+                ],
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
