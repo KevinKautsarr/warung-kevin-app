@@ -279,11 +279,13 @@ class StrukKartu extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Uang Diterima:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.teksUtama.withAlpha(180),
+                  Flexible(
+                    child: Text(
+                      'Uang Diterima:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.teksUtama.withAlpha(180),
+                      ),
                     ),
                   ),
                   Text(
@@ -302,11 +304,13 @@ class StrukKartu extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Kembalian:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.teksUtama.withAlpha(180),
+                  Flexible(
+                    child: Text(
+                      'Kembalian:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.teksUtama.withAlpha(180),
+                      ),
                     ),
                   ),
                   Text(
@@ -323,11 +327,13 @@ class StrukKartu extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Dibayar lewat:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.teksUtama.withAlpha(180),
+                  Flexible(
+                    child: Text(
+                      'Dibayar lewat:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.teksUtama.withAlpha(180),
+                      ),
                     ),
                   ),
                   Text(

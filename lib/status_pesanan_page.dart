@@ -5,10 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_colors.dart';
 import 'komponen.dart';
 import 'kontak.dart';
+import 'nota_pdf.dart';
 import 'pesanan_api.dart';
 import 'product.dart';
 import 'riwayat.dart';
 import 'server.dart';
+import 'sesi.dart';
 import 'struk_kartu.dart';
 
 // Halaman untuk membayar pesanan dan melihat statusnya
@@ -130,6 +132,14 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
     }
   }
 
+  Future<void> _cetak() async {
+    try {
+      await cetakNota(_transaksi, Sesi.nama);
+    } catch (_) {
+      if (mounted) _pesan('Nota gagal dicetak');
+    }
+  }
+
   // Urutan langkah pesanan, langkah yang sudah lewat diberi centang
   Widget _langkah() {
     final selesai = switch (_transaksi.status) { 'lunas' => 3, 'dicek' => 2, _ => 1 };
@@ -189,8 +199,10 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
           TombolUtama(teks: 'Bayar Sekarang', ikon: Icons.open_in_new, onTekan: _bukaMidtrans),
         if (_transaksi.belumSelesai && !_perluBukti)
           TombolGaris(teks: 'Cek Status', ikon: Icons.refresh, sibuk: _sibuk, onTekan: _cekStatus),
-        if (_transaksi.status == 'lunas')
-          TombolUtama(teks: 'Bagikan Struk', ikon: Icons.share, onTekan: _bagikan),
+        if (_transaksi.status == 'lunas') ...[
+          TombolUtama(teks: 'Cetak Nota', ikon: Icons.print, onTekan: _cetak),
+          TombolGaris(teks: 'Bagikan Struk', ikon: Icons.share, onTekan: _bagikan),
+        ],
       ];
 
   Widget _rincian() {
