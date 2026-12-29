@@ -5,6 +5,7 @@ import 'ongkir_api.dart';
 import 'produk_api.dart';
 import 'riwayat.dart';
 import 'server.dart';
+import 'sesi.dart';
 
 // Pilihan cara membayar, nilai kode sama dengan kolom metode di tabel jual
 enum MetodeBayar {
@@ -46,6 +47,7 @@ class PesananApi {
     final json = await panggilServer(
       () => ProdukApi.client.post(
         Uri.parse('${ProdukApi.baseUrl}/pesan.php'),
+        headers: Sesi.header,
         body: {
           'items': jsonEncode({for (final i in items) i.kode: i.jumlah}),
           'id_tujuan': '${tujuan.id}',
@@ -70,7 +72,7 @@ class PesananApi {
   static Future<String> cekStatus(String orderId) async {
     final uri = Uri.parse('${ProdukApi.baseUrl}/status.php')
         .replace(queryParameters: {'order_id': orderId});
-    final json = await panggilServer(() => ProdukApi.client.get(uri));
+    final json = await panggilServer(() => ProdukApi.client.get(uri, headers: Sesi.header));
     return json['status'] as String;
   }
 
@@ -81,6 +83,7 @@ class PesananApi {
       () async {
         final request = http.MultipartRequest(
             'POST', Uri.parse('${ProdukApi.baseUrl}/bukti.php'))
+          ..headers.addAll(Sesi.header)
           ..fields['order_id'] = orderId
           ..files.add(http.MultipartFile.fromBytes('bukti', gambar,
               filename: namaFile));

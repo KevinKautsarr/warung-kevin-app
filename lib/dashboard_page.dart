@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'akun_api.dart';
 import 'app_colors.dart';
 import 'call_center_page.dart';
 import 'detail_page.dart';
 import 'gambar_produk.dart';
-import 'login_page.dart';
+import 'main.dart';
 import 'maps_page.dart';
 import 'payment_page.dart';
 import 'product.dart';
@@ -199,18 +199,9 @@ class _DashboardPageState extends State<DashboardPage> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('isLoggedIn', false);
-
-              if (!mounted) return;
-
-              // Navigator berpindah kembali ke halaman Login
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-              );
+            onPressed: () {
+              AkunApi.keluar();
+              keHalamanMasuk();
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.utama,
@@ -343,7 +334,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     Icon(Icons.phone, color: AppColors.sekunder, size: 20),
                     SizedBox(width: 10),
-                    Text('Call Center'),
+                    Flexible(child: Text('Call Center')),
                   ],
                 ),
               ),
@@ -353,7 +344,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     Icon(Icons.sms, color: AppColors.sekunder, size: 20),
                     SizedBox(width: 10),
-                    Text('SMS Center'),
+                    Flexible(child: Text('SMS Center')),
                   ],
                 ),
               ),
@@ -363,7 +354,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     Icon(Icons.location_on, color: AppColors.sekunder, size: 20),
                     SizedBox(width: 10),
-                    Text('Lokasi / Maps'),
+                    Flexible(child: Text('Lokasi / Maps')),
                   ],
                 ),
               ),
@@ -373,7 +364,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     Icon(Icons.receipt_long_outlined, color: AppColors.sekunder, size: 20),
                     SizedBox(width: 10),
-                    Text('Riwayat Pesanan'),
+                    Flexible(child: Text('Riwayat Pesanan')),
                   ],
                 ),
               ),
@@ -383,7 +374,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   children: [
                     Icon(Icons.person, color: AppColors.sekunder, size: 20),
                     SizedBox(width: 10),
-                    Text('Update User & Password'),
+                    Flexible(child: Text('Update User & Password')),
                   ],
                 ),
               ),
@@ -732,15 +723,16 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
       // Bar Total di bagian bawah dengan aksi pembayaran dan ikon hapus pesanan
+      // Tingginya mengikuti isi agar tidak terpotong saat huruf di HP dibesarkan
       bottomNavigationBar: Container(
-        height: 64,
         color: AppColors.aksen,
         child: SafeArea(
-          child: Center(
+          child: Align(
+            heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: SizedBox(
-                height: 64,
+              constraints: const BoxConstraints(maxWidth: 480, minHeight: 64),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(
                   children: [
                     // Ikon tempat sampah untuk mengosongkan pesanan
@@ -754,7 +746,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       child: InkWell(
                         onTap: total > 0 ? _bukaHalamanPembayaran : null,
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               'Total : ${formatRupiah(total)}',

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'sesi.dart';
 import 'app_colors.dart';
 import 'dashboard_page.dart';
 import 'login_page.dart';
@@ -37,8 +37,8 @@ class _SplashScreenState extends State<SplashScreen>
   // Indikator progres dan versi (Interval 0.7→1.0)
   late Animation<double> _bottomFade;
 
-  // Simpan future prefs agar bisa di-await paralel dengan animasi
-  late Future<SharedPreferences> _prefsFuture;
+  // Simpan future sesi agar bisa di-await paralel dengan animasi
+  late Future<void> _sesiFuture;
 
   // Apakah precacheImage sudah dipanggil (untuk menghindari panggilan ganda)
   bool _imagePrecached = false;
@@ -47,8 +47,8 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
 
-    // Mulai muat SharedPreferences BERSAMAAN dengan animasi (paralel)
-    _prefsFuture = SharedPreferences.getInstance();
+    // Mulai muat sesi login BERSAMAAN dengan animasi (paralel)
+    _sesiFuture = Sesi.muat();
 
     // ── Kontroler animasi: total 1.8 detik ──────────────────────────────────
     _controller = AnimationController(
@@ -118,16 +118,16 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    // Mulai animasi, lalu navigasi segera setelah animasi + prefs keduanya selesai
+    // Mulai animasi, lalu navigasi segera setelah animasi + sesi keduanya selesai
     _mulaiSplash();
   }
 
-  // Mulai animasi dan tunggu PARALEL: animasi selesai & prefs dimuat
+  // Mulai animasi dan tunggu PARALEL: animasi selesai & sesi dimuat
   Future<void> _mulaiSplash() async {
-    // Jalankan animasi (1.8 detik) dan prefs secara bersamaan (tipe eksplisit agar Dart tidak salah infer)
+    // Jalankan animasi (1.8 detik) dan sesi secara bersamaan (tipe eksplisit agar Dart tidak salah infer)
     await Future.wait<dynamic>([
       _controller.forward(),
-      _prefsFuture,
+      _sesiFuture,
     ]);
 
     // Tambah jeda singkat agar splash tidak terlalu kilat (total ≤ 2.5 detik)
@@ -138,11 +138,8 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   // Periksa status login lalu pindah halaman dengan FadeTransition 400 ms
-  Future<void> _navigasi() async {
-    final prefs = await _prefsFuture;
-    final bool sudahLogin = prefs.getBool('isLoggedIn') ?? false;
-
-    if (!mounted) return;
+  void _navigasi() {
+    final bool sudahLogin = Sesi.token != null;
 
     Navigator.pushReplacement(
       context,

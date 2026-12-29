@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'akun_api.dart';
 import 'app_colors.dart';
+import 'komponen.dart';
+import 'server.dart';
 
-// Halaman untuk memperbarui username dan password di shared_preferences
+// Halaman untuk mengubah username, password, dan data pengiriman di server
 class UpdateUserPage extends StatefulWidget {
   const UpdateUserPage({super.key});
 
@@ -11,223 +13,219 @@ class UpdateUserPage extends StatefulWidget {
 }
 
 class _UpdateUserPageState extends State<UpdateUserPage> {
-  final _userController = TextEditingController();
-  final _passController = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  final _user = TextEditingController();
+  final _passwordLama = TextEditingController();
+  final _passwordBaru = TextEditingController();
+  final _nama = TextEditingController();
+  final _noHp = TextEditingController();
+  final _alamat = TextEditingController();
 
-  // State untuk toggle visibilitas password (sembunyikan / tampilkan teks)
-  bool _obscure = true;
-
-  // Variabel pesan error inline untuk validasi kolom kosong
-  String? _errorUser;
-  String? _errorPass;
+  Profil? _profil;
+  bool _sibuk = false;
+  String? _gagalMuat;
+  String? _pesan;
+  String? _salahUser;
+  String? _salahPassword;
 
   @override
   void initState() {
     super.initState();
-    _muatDataPengguna();
+    _muat();
   }
 
   @override
   void dispose() {
-    _userController.dispose();
-    _passController.dispose();
+    for (final c in [_user, _passwordLama, _passwordBaru, _nama, _noHp, _alamat]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  // Membaca username dan password yang tersimpan di shared_preferences
-  Future<void> _muatDataPengguna() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _userController.text = prefs.getString('username') ?? '';
-      _passController.text = prefs.getString('password') ?? '';
-    });
+  Future<void> _muat() async {
+    setState(() => _gagalMuat = null);
+    try {
+      final profil = await AkunApi.profil();
+      if (!mounted) return;
+      _user.text = profil.userId;
+      _nama.text = profil.nama;
+      _noHp.text = profil.noHp;
+      _alamat.text = profil.alamat;
+      setState(() => _profil = profil);
+    } on SesiHabis {
+      return;
+    } on ServerGagal catch (e) {
+      if (mounted) setState(() => _gagalMuat = e.pesan);
+    }
   }
 
-  // Validasi inline dan menyimpan perubahan ke shared_preferences
-  Future<void> _update() async {
-    final usernameBaru = _userController.text.trim();
-    final passwordBaru = _passController.text;
+  void _hapusPesan() {
+    if (_pesan == null && _salahUser == null && _salahPassword == null) return;
+    setState(() => _pesan = _salahUser = _salahPassword = null);
+  }
 
-    // ── Logika validasi inline: periksa kolom kosong ──
-    bool adaError = false;
-    String? errUser;
-    String? errPass;
+  // Password lama hanya diperlukan untuk mengganti username atau password
+  String? _periksaPasswordLama(String nilai) {
+    final ganti = _passwordBaru.text.isNotEmpty || _user.text.trim() != _profil!.userId;
+    return ganti && nilai.isEmpty
+        ? 'Isi password lama untuk mengganti username atau password'
+        : null;
+  }
 
-    if (usernameBaru.isEmpty) {
-      errUser = 'User tidak boleh kosong';
-      adaError = true;
-    }
-    if (passwordBaru.isEmpty) {
-      errPass = 'Password tidak boleh kosong';
-      adaError = true;
-    }
-
-    if (adaError) {
-      setState(() {
-        _errorUser = errUser;
-        _errorPass = errPass;
-      });
+  Future<void> _simpan() async {
+    if (_sibuk || !periksaForm(_form)) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _sibuk = true;
+      _pesan = null;
+    });
+    try {
+      await AkunApi.ubah(
+        Profil(
+          userId: _user.text.trim(),
+          nama: _nama.text.trim(),
+          noHp: rapikanNoHp(_noHp.text),
+          alamat: _alamat.text.trim(),
+        ),
+        passwordLama: _passwordLama.text,
+        passwordBaru: _passwordBaru.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Data akun berhasil diperbarui')),
+      );
+      Navigator.pop(context);
+    } on SesiHabis {
       return;
+    } on ServerGagal catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sibuk = false;
+        switch (e.kode) {
+          case 403:
+            _salahPassword = e.pesan;
+          case 409:
+            _salahUser = e.pesan;
+          default:
+            _pesan = e.pesan;
+        }
+      });
     }
+  }
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('username', usernameBaru);
-    await prefs.setString('password', passwordBaru);
+  Widget _judul(String teks) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(
+          teks,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: AppColors.sekunder,
+          ),
+        ),
+      );
 
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Data pengguna berhasil diperbarui')),
+  Widget _isiForm() {
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_pesan != null) KotakPesan(_pesan!),
+          _judul('Username dan Password'),
+          KolomIsian(
+            controller: _user,
+            label: 'Username',
+            ikon: Icons.person_outline,
+            kesalahan: _salahUser,
+            onUbah: _hapusPesan,
+            // Username lama yang tidak diubah tetap boleh dipakai
+            periksa: (nilai) =>
+                nilai.trim() == _profil!.userId ? null : periksaUsername(nilai),
+          ),
+          KolomIsian(
+            controller: _passwordLama,
+            label: 'Password Lama',
+            ikon: Icons.lock_outline,
+            sandi: true,
+            kesalahan: _salahPassword,
+            onUbah: _hapusPesan,
+            periksa: _periksaPasswordLama,
+          ),
+          KolomIsian(
+            controller: _passwordBaru,
+            label: 'Password Baru',
+            ikon: Icons.lock_reset,
+            sandi: true,
+            bantuan: 'Kosongkan jika tidak ingin diganti',
+            periksa: (nilai) => nilai.isEmpty ? null : periksaPassword(nilai),
+          ),
+          const SizedBox(height: 8),
+          _judul('Data Pengiriman'),
+          KolomIsian(
+            controller: _nama,
+            label: 'Nama Lengkap',
+            ikon: Icons.badge_outlined,
+            keyboard: TextInputType.name,
+            periksa: periksaNama,
+          ),
+          KolomIsian(
+            controller: _noHp,
+            label: 'Nomor HP',
+            ikon: Icons.phone_outlined,
+            keyboard: TextInputType.phone,
+            periksa: periksaNoHp,
+          ),
+          KolomIsian(
+            controller: _alamat,
+            label: 'Alamat',
+            ikon: Icons.home_outlined,
+            keyboard: TextInputType.streetAddress,
+            baris: 3,
+            periksa: periksaAlamat,
+          ),
+          TombolUtama(teks: 'Update', sibuk: _sibuk, onTekan: _simpan),
+          const SizedBox(height: 12),
+          TombolGaris(
+            teks: 'Cancel',
+            onTekan: _sibuk ? null : () => Navigator.pop(context),
+          ),
+        ],
+      ),
     );
-
-    // Navigator kembali ke DashboardPage
-    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.latar,
-      appBar: AppBar(
-        title: const Text('Update User & Password'),
-        centerTitle: true,
-      ),
-      // Tata letak rata tengah vertikal & horizontal, lebar maks 480 px
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Card(
-              color: Colors.white,
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Ubah Kredensial Akun',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.sekunder,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Perubahan akan dipakai untuk login berikutnya.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.teksUtama.withAlpha(160),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Kolom User dengan ikon garis tipis person_outline
-                    TextField(
-                      controller: _userController,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) {
-                        if (_errorUser != null) {
-                          setState(() => _errorUser = null);
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'User',
-                        prefixIcon: const Icon(Icons.person_outline, color: AppColors.sekunder),
-                        border: const OutlineInputBorder(),
-                        errorText: _errorUser,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Kolom Password dengan ikon lock_outline dan toggle intip password
-                    TextField(
-                      controller: _passController,
-                      obscureText: _obscure,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _update(), // Tekan Enter menjalankan Update
-                      onChanged: (_) {
-                        if (_errorPass != null) {
-                          setState(() => _errorPass = null);
-                        }
-                      },
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.sekunder),
-                        // Toggle visibilitas password (ikon mata)
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscure ? Icons.visibility_off : Icons.visibility,
-                            color: AppColors.sekunder,
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _obscure = !_obscure;
-                            });
-                          },
-                        ),
-                        border: const OutlineInputBorder(),
-                        errorText: _errorPass,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Tombol Update - tinggi 48, lebar penuh
-                    SizedBox(
-                      height: 48,
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _update,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.utama,
-                          foregroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Update User & Password')),
+      body: _gagalMuat != null
+          ? KeadaanKosong(
+              ikon: Icons.cloud_off,
+              judul: 'Data akun gagal dimuat',
+              pesan: _gagalMuat!,
+              tombol: 'Coba Lagi',
+              onTekan: _muat,
+            )
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: _profil == null
+                      ? const Column(children: [Kerangka(tinggi: 200), Kerangka(tinggi: 200)])
+                      : Card(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(16)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: _isiForm(),
                           ),
                         ),
-                        child: const Text(
-                          'Update',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Tombol Cancel - tinggi 48, lebar penuh
-                    SizedBox(
-                      height: 48,
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          // Navigator membatalkan perubahan dan kembali
-                          Navigator.pop(context);
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.sekunder,
-                          side: const BorderSide(color: AppColors.sekunder),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Text(
-                          'Cancel',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

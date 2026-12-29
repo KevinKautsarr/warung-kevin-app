@@ -57,7 +57,7 @@ void main() {
   testWidgets('App smoke test - splash screen shows store name and routes to login',
       (WidgetTester tester) async {
     // Inisialisasi mock SharedPreferences dengan status belum login
-    SharedPreferences.setMockInitialValues({'isLoggedIn': false});
+    SharedPreferences.setMockInitialValues({});
 
     // Membangun widget aplikasi MyApp
     await tester.pumpWidget(const MyApp());
@@ -73,7 +73,7 @@ void main() {
 
     // Karena belum login, setelah splash screen harus menuju halaman Login / Registrasi
     expect(find.text('Warung Kevin'), findsWidgets);
-    expect(find.text('Daftar'), findsOneWidget);
+    expect(find.text('Belum punya akun? Registrasi'), findsOneWidget);
   });
 
   testWidgets('Dashboard renders grid products and total bar',

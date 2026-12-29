@@ -4,6 +4,7 @@
     <application
         android:label="Warung Kevin"
         android:usesCleartextTraffic="true"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -163,3 +163,113 @@ class LencanaStatus extends StatelessWidget {
     );
   }
 }
+
+// Kolom isian dengan ikon, pemeriksaan, dan tombol mata untuk password
+class KolomIsian extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final IconData ikon;
+  final String? Function(String nilai)? periksa;
+  // Kesalahan dari server untuk kolom ini, hilang saat isian diubah
+  final String? kesalahan;
+  final VoidCallback? onUbah;
+  final VoidCallback? onSelesai;
+  final String? bantuan;
+  final bool sandi;
+  final int baris;
+  final TextInputType? keyboard;
+  final Iterable<String>? isiOtomatis;
+
+  const KolomIsian({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.ikon,
+    this.periksa,
+    this.kesalahan,
+    this.onUbah,
+    this.onSelesai,
+    this.bantuan,
+    this.sandi = false,
+    this.baris = 1,
+    this.keyboard,
+    this.isiOtomatis,
+  });
+
+  @override
+  State<KolomIsian> createState() => _KolomIsianState();
+}
+
+class _KolomIsianState extends State<KolomIsian> {
+  bool _tersembunyi = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        controller: widget.controller,
+        obscureText: widget.sandi && _tersembunyi,
+        minLines: 1,
+        maxLines: widget.baris,
+        keyboardType: widget.keyboard,
+        autofillHints: widget.isiOtomatis,
+        textInputAction:
+            widget.onSelesai == null ? TextInputAction.next : TextInputAction.done,
+        onFieldSubmitted: (_) => widget.onSelesai?.call(),
+        onChanged: (_) => widget.onUbah?.call(),
+        validator: (nilai) => widget.periksa?.call(nilai ?? ''),
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+        forceErrorText: widget.kesalahan,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          helperText: widget.bantuan,
+          prefixIcon: Icon(widget.ikon),
+          suffixIcon: widget.sandi
+              ? IconButton(
+                  tooltip: _tersembunyi ? 'Tampilkan password' : 'Sembunyikan password',
+                  icon: Icon(_tersembunyi ? Icons.visibility_off : Icons.visibility),
+                  onPressed: () => setState(() => _tersembunyi = !_tersembunyi),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+// Memeriksa semua isian, jika ada yang salah layar digulir ke kolom pertama yang salah
+bool periksaForm(GlobalKey<FormState> form) {
+  final salah = form.currentState!.validateGranularly();
+  if (salah.isEmpty) return true;
+  Scrollable.ensureVisible(
+    salah.first.context,
+    alignment: 0.1,
+    duration: const Duration(milliseconds: 200),
+  );
+  return false;
+}
+
+// Kotak pesan kesalahan yang tidak terikat ke satu kolom
+class KotakPesan extends StatelessWidget {
+  final String pesan;
+
+  const KotakPesan(this.pesan, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final (latar, teks) = warnaStatus('gagal');
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: latar,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(pesan, style: TextStyle(color: teks)),
+      ),
+    );
+  }
+}
