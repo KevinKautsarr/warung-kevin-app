@@ -9,12 +9,12 @@ $edit = $kode !== '';
 $b = ['kd_brg' => '', 'nm_brg' => '', 'satuan' => 'Porsi', 'harga' => '', 'harga_beli' => '',
     'stok' => '', 'stok_min' => '', 'deskripsi' => '', 'kategori' => 'Menu Ikan', 'gambar' => ''];
 if ($edit) {
-    $stmt = $connection->prepare("SELECT * FROM barang WHERE kd_brg = ?");
+    $stmt = $connection->prepare("SELECT * FROM produk WHERE kd_brg = ?");
     $stmt->bind_param("s", $kode);
     $stmt->execute();
     $b = $stmt->get_result()->fetch_assoc();
     if (!$b) {
-        header('Location: barang.php');
+        header('Location: produk.php');
         exit;
     }
 }
@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!preg_match('/^[A-Z0-9-]{1,6}$/', $b['kd_brg'])) {
         $error = 'Kode maksimal 6 karakter, contoh B-0009';
     } elseif ($b['nm_brg'] === '' || mb_strlen($b['nm_brg']) > 30) {
-        $error = 'Nama barang wajib diisi, maksimal 30 karakter';
+        $error = 'Nama produk wajib diisi, maksimal 30 karakter';
     } elseif ($b['satuan'] === '' || mb_strlen($b['satuan']) > 10) {
         $error = 'Satuan wajib diisi, maksimal 10 karakter';
     } elseif ($b['deskripsi'] === '' || mb_strlen($b['deskripsi']) > 255) {
@@ -65,9 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$error) {
         $sql = $edit
-            ? "UPDATE barang SET nm_brg = ?, satuan = ?, harga = ?, harga_beli = ?, stok = ?,
+            ? "UPDATE produk SET nm_brg = ?, satuan = ?, harga = ?, harga_beli = ?, stok = ?,
                stok_min = ?, deskripsi = ?, kategori = ?, gambar = ? WHERE kd_brg = ?"
-            : "INSERT INTO barang (nm_brg, satuan, harga, harga_beli, stok, stok_min,
+            : "INSERT INTO produk (nm_brg, satuan, harga, harga_beli, stok, stok_min,
                deskripsi, kategori, gambar, kd_brg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try {
             $stmt = $connection->prepare($sql);
@@ -78,12 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($gambarLama && $gambarLama !== $b['gambar']) {
                 @unlink('../gambar/' . basename($gambarLama));
             }
-            $_SESSION['pesan'] = $edit ? 'Barang berhasil diubah' : 'Barang berhasil ditambahkan';
-            header('Location: barang.php');
+            $_SESSION['pesan'] = $edit ? 'Produk berhasil diubah' : 'Produk berhasil ditambahkan';
+            header('Location: produk.php');
             exit;
         } catch (mysqli_sql_exception $e) {
             // Kode 1062 berarti kd_brg sudah ada di tabel
-            $error = $e->getCode() == 1062 ? 'Kode barang sudah dipakai' : 'Barang gagal disimpan';
+            $error = $e->getCode() == 1062 ? 'Kode produk sudah dipakai' : 'Produk gagal disimpan';
             if ($adaGambar) {
                 @unlink("../gambar/{$b['gambar']}");
             }
@@ -92,13 +92,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $b['gambar'] = $gambarLama;
 }
 
-kepala($edit ? 'Edit Barang' : 'Tambah Barang');
+kepala($edit ? 'Edit Produk' : 'Tambah Produk');
 ?>
 <?php if ($error): ?><p class="pesan gagal"><?= e($error) ?></p><?php endif ?>
 <form method="post" enctype="multipart/form-data" class="kartu formulir">
     <?= inputToken() ?>
-    <label>Kode Barang <input name="kd_brg" maxlength="6" value="<?= e($b['kd_brg']) ?>" <?= $edit ? 'disabled' : 'required' ?>></label>
-    <label>Nama Barang <input name="nm_brg" maxlength="30" value="<?= e($b['nm_brg']) ?>" required></label>
+    <label>Kode Produk <input name="kd_brg" maxlength="6" value="<?= e($b['kd_brg']) ?>" <?= $edit ? 'disabled' : 'required' ?>></label>
+    <label>Nama Produk <input name="nm_brg" maxlength="30" value="<?= e($b['nm_brg']) ?>" required></label>
     <label>Harga Jual <input type="number" name="harga" min="0" value="<?= e($b['harga']) ?>" required></label>
     <label>Harga Beli <input type="number" name="harga_beli" min="0" value="<?= e($b['harga_beli']) ?>" required></label>
     <label>Stok <input type="number" name="stok" min="0" value="<?= e($b['stok']) ?>" required></label>
@@ -115,7 +115,7 @@ kepala($edit ? 'Edit Barang' : 'Tambah Barang');
     <label class="lebar">Gambar <input type="file" name="gambar" accept="image/jpeg,image/png,image/webp"></label>
     <div class="lebar">
         <button class="tombol">Simpan</button>
-        <a class="tombol garis" href="barang.php">Batal</a>
+        <a class="tombol garis" href="produk.php">Batal</a>
     </div>
 </form>
 <?php kaki();

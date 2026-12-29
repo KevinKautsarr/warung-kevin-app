@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/env.php';
+
 // Penghubung ke Midtrans Sandbox (mode uji coba). Server Key dibaca dari file .env
 const MIDTRANS_SNAP = 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 const MIDTRANS_API = 'https://api.sandbox.midtrans.com/v2';
@@ -6,12 +8,11 @@ const MIDTRANS_API = 'https://api.sandbox.midtrans.com/v2';
 // Mengembalikan [status HTTP, isi jawaban], status 0 berarti tidak terhubung
 function midtrans($alamat, $data = null)
 {
-    $env = is_file(__DIR__ . '/.env') ? parse_ini_file(__DIR__ . '/.env') : [];
     $curl = curl_init($alamat);
     curl_setopt_array($curl, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 20,
-        CURLOPT_USERPWD => ($env['MIDTRANS_SERVER_KEY'] ?? '') . ':',
+        CURLOPT_USERPWD => env('MIDTRANS_SERVER_KEY') . ':',
         CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json'],
     ]);
     if ($data) {

@@ -19,10 +19,10 @@ if (!is_array($pesanan) || !$pesanan || count($pesanan) > 50 || !$tujuan || $nam
 }
 
 try {
-    // Mengambil nama dan harga barang dari database
+    // Mengambil nama dan harga produk dari database
     $items = [];
     $total = 0;
-    $stmt = $connection->prepare("SELECT nm_brg, harga FROM barang WHERE kd_brg = ?");
+    $stmt = $connection->prepare("SELECT nm_brg, harga FROM produk WHERE kd_brg = ?");
     foreach ($pesanan as $kode => $jumlah) {
         $kode = (string) $kode;
         if (!is_int($jumlah) || $jumlah < 1 || $jumlah > 1000) {
@@ -30,12 +30,12 @@ try {
         }
         $stmt->bind_param("s", $kode);
         $stmt->execute();
-        $barang = $stmt->get_result()->fetch_assoc();
-        if (!$barang) {
+        $produk = $stmt->get_result()->fetch_assoc();
+        if (!$produk) {
             kirim(409, ['message' => 'Ada menu yang sudah tidak tersedia']);
         }
-        $harga = (int) $barang['harga'];
-        $items[] = ['id' => $kode, 'name' => $barang['nm_brg'], 'price' => $harga, 'quantity' => $jumlah];
+        $harga = (int) $produk['harga'];
+        $items[] = ['id' => $kode, 'name' => $produk['nm_brg'], 'price' => $harga, 'quantity' => $jumlah];
         $total += $harga * $jumlah;
     }
 

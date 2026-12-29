@@ -15,7 +15,7 @@ class ProdukApi {
 
   static Future<List<Product>> getAllProduk() async {
     final response = await client
-        .get(Uri.parse('$baseUrl/barang.php'))
+        .get(Uri.parse('$baseUrl/produk.php'))
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
       throw Exception('Data produk gagal dibaca');

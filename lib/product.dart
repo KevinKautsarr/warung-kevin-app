@@ -16,7 +16,7 @@ class Product {
     this.kategori = 'Menu Ikan',
   });
 
-  // Membuat object Product dari JSON tabel barang
+  // Membuat object Product dari JSON tabel produk
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
       kode: json['kd_brg'] as String,
