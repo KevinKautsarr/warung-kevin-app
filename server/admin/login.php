@@ -1,5 +1,6 @@
 <?php
 require 'sesi.php';
+require '../akun.php';
 
 if (!empty($_SESSION['admin'])) {
     header('Location: index.php');
@@ -9,22 +10,24 @@ if (!empty($_SESSION['admin'])) {
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     cekToken();
-    // Password di tabel user disimpan dalam bentuk MD5, hak_akses 1 berarti admin
+    // hak_akses 1 berarti admin
     $userId = trim($_POST['user_id'] ?? '');
-    $password = md5($_POST['password'] ?? '');
-    $stmt = $connection->prepare(
-        "SELECT name FROM user WHERE user_id = ? AND password = ? AND hak_akses = 1");
-    $stmt->bind_param("ss", $userId, $password);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
+    $user = cariUser($connection, 'user_id', $userId);
+    $terkunci = terkunci($connection, $userId);
 
-    if ($user) {
+    if (!$terkunci && $user && (int) $user['hak_akses'] === 1
+        && cocokPassword($connection, $user, (string) ($_POST['password'] ?? ''))) {
         session_regenerate_id(true);
         $_SESSION['admin'] = $user['name'];
         header('Location: index.php');
         exit;
     }
-    $error = 'User ID atau password salah';
+    if (!$terkunci) {
+        catatGagal($connection, $userId);
+    }
+    $error = $terkunci
+        ? 'Terlalu banyak percobaan, coba lagi 10 menit lagi'
+        : 'User ID atau password salah';
 }
 ?>
 <!DOCTYPE html>

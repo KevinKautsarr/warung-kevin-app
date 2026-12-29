@@ -31,10 +31,77 @@ function cek($nama, $benar)
     echo ($benar ? 'LULUS ' : 'GAGAL ') . $nama . PHP_EOL;
 }
 
+// Membuat akun uji baru, mengembalikan [data akun, token]
+function akunUji()
+{
+    $akun = ['nama' => "O'Neil", 'no_hp' => '081200000000', 'alamat' => 'Mranggen',
+        'user_id' => 'uji_' . bin2hex(random_bytes(4)), 'password' => 'rahasia1'];
+    return [$akun, panggil('POST', 'daftar.php', $akun)];
+}
+
+function ujiAkun()
+{
+    [$akun, [$s, $isi]] = akunUji();
+    $u = $akun['user_id'];
+    cek('daftar berhasil', $s === 200 && strlen($isi['token'] ?? '') === 64 && $isi['nama'] === "O'Neil");
+    $token = $isi['token'] ?? '';
+    cek('username kembar ditolak', panggil('POST', 'daftar.php', $akun)[0] === 409);
+    foreach (['password' => '123', 'user_id' => 'a b', 'no_hp' => 'abc', 'nama' => '', 'alamat' => ''] as $kolom => $salah) {
+        $data = [$kolom => $salah] + ['user_id' => $kolom === 'user_id' ? $salah : $u . 'x'] + $akun;
+        cek("$kolom salah ditolak", panggil('POST', 'daftar.php', $data)[0] === 400);
+    }
+    [$s, $isi] = panggil('POST', 'masuk.php', ['user_id' => $u, 'password' => 'rahasia1']);
+    cek('masuk berhasil', $s === 200 && $isi['nama'] === "O'Neil");
+    $token2 = $isi['token'] ?? '';
+    cek('admin tidak bisa masuk aplikasi', panggil('POST', 'masuk.php', ['user_id' => 'admin', 'password' => 'admin123'])[0] === 403);
+    [$s, $isi] = panggil('GET', 'profil.php', [], $token);
+    cek('profil terbaca', $s === 200 && $isi['no_hp'] === '081200000000' && !isset($isi['password']));
+    cek('ganti password butuh password lama', panggil('POST', 'profil.php',
+        ['password_lama' => 'salah123', 'password_baru' => 'baru12345'], $token)[0] === 403);
+    cek('username milik orang lain ditolak', panggil('POST', 'profil.php',
+        ['user_id' => 'admin', 'password_lama' => 'rahasia1'], $token)[0] === 409);
+    [$s, $isi] = panggil('POST', 'profil.php', ['user_id' => $u . '2', 'password_lama' => 'rahasia1',
+        'password_baru' => 'baru12345', 'alamat' => 'Demak'], $token);
+    cek('profil berhasil diubah', $s === 200);
+    cek('alamat baru tersimpan', panggil('GET', 'profil.php', [], $token)[1]['alamat'] === 'Demak');
+    cek('token perangkat lain mati setelah ganti password', panggil('GET', 'profil.php', [], $token2)[0] === 401);
+    cek('masuk dengan akun baru', panggil('POST', 'masuk.php', ['user_id' => $u . '2', 'password' => 'baru12345'])[0] === 200);
+    panggil('POST', 'keluar.php', [], $token);
+    cek('token mati setelah keluar', panggil('GET', 'profil.php', [], $token)[0] === 401);
+    for ($i = 0; $i < 5; $i++) {
+        $s = panggil('POST', 'masuk.php', ['user_id' => $u . '2', 'password' => 'salah123'])[0];
+    }
+    cek('password salah ditolak', $s === 401);
+    cek('percobaan keenam dikunci', panggil('POST', 'masuk.php', ['user_id' => $u . '2', 'password' => 'baru12345'])[0] === 429);
+}
+
+// Menghapus semua akun berawalan uji_ beserta datanya
+function hapusDataUji($c)
+{
+    $uji = "(SELECT k.id FROM konsumen k JOIN user u ON u.id = k.id_user WHERE u.user_id LIKE 'uji\\_%')";
+    $c->query("DELETE d FROM detailjual d JOIN jual j USING (order_id) WHERE j.id_konsumen IN $uji");
+    $c->query("DELETE FROM jual WHERE id_konsumen IN $uji");
+    $c->query("DELETE k FROM konsumen k JOIN user u ON u.id = k.id_user WHERE u.user_id LIKE 'uji\\_%'");
+    $c->query("DELETE FROM user WHERE user_id LIKE 'uji\\_%'");
+    $c->query("DELETE FROM gagal_masuk WHERE user_id LIKE 'uji\\_%'");
+}
+
 [$s, $isi] = panggil('GET', 'produk.php');
 cek('produk terbaca', $s === 200 && count($isi ?? []) >= 8 && isset($isi[0]['kd_brg']));
 cek('.env tidak bisa dibuka', panggil('GET', '../.env')[0] === 403);
 cek('folder bukti tidak bisa dibuka', panggil('GET', '../bukti/')[0] === 403);
+
+cek('profil tanpa token ditolak', panggil('GET', 'profil.php')[0] === 401);
+cek('token palsu ditolak', panggil('GET', 'profil.php', [], str_repeat('a', 64))[0] === 401);
+
+if ($lokal) {
+    require __DIR__ . '/../server/koneksi.php';
+    try {
+        ujiAkun();
+    } finally {
+        hapusDataUji($connection);
+    }
+}
 
 echo $gagal ? "$gagal tes GAGAL" . PHP_EOL : 'Semua tes LULUS' . PHP_EOL;
 exit($gagal ? 1 : 0);

@@ -3,3 +3,6 @@ Options -Indexes
 <FilesMatch "(\.sql|^\.env.*)$">
     Require all denied
 </FilesMatch>
+
+# Meneruskan token login ke PHP, diperlukan di sebagian hosting
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1

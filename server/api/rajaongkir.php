@@ -1,18 +1,11 @@
 <?php
+require_once 'umum.php';
+
 // ID lokasi asal pengiriman: Bandungrejo, Mranggen, Demak
 const ASAL = 66566;
 const KURIR = 'jne:sicepat:jnt';
 
 // Penghubung ke API RajaOngkir (Komerce). API key disimpan di server, bukan di aplikasi
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json");
-
-function kirim($status, $data)
-{
-    http_response_code($status);
-    echo json_encode($data);
-    exit;
-}
 
 // Memanggil RajaOngkir, memakai POST jika ada $data
 function rajaOngkir($alamat, $data = null)
