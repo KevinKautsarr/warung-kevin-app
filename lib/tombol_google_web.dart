@@ -55,7 +55,14 @@ class _TombolWebState extends State<_TombolWeb> {
               ? Text(_gagal!, textAlign: TextAlign.center)
               : _pemantau == null
                   ? null
-                  : web.renderButton(),
+                  : web.renderButton(
+                      // Bentuk ikon tidak berubah menjadi nama akun, jadi ukurannya tetap
+                      configuration: web.GSIButtonConfiguration(
+                        type: web.GSIButtonType.icon,
+                        shape: web.GSIButtonShape.pill,
+                        size: web.GSIButtonSize.large,
+                      ),
+                    ),
         ),
       );
 }

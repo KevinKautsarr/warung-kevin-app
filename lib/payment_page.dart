@@ -12,6 +12,7 @@ import 'product.dart';
 import 'riwayat.dart';
 import 'server.dart';
 import 'status_pesanan_page.dart';
+import 'update_user_page.dart';
 
 // Halaman pembayaran: pesanan, tujuan, kurir, dan metode bayar
 class PaymentPage extends StatefulWidget {
@@ -58,7 +59,10 @@ class _PaymentPageState extends State<PaymentPage> {
   int get _kembalian => _jumlahBayar - _totalBayar;
 
   // Hal yang masih kurang sebelum pesanan bisa dibuat, null jika sudah lengkap
+  bool get _belumLengkap => _profil != null && !_profil!.lengkap;
+
   String? get _kurang {
+    if (_belumLengkap) return 'Lengkapi nomor HP dan alamat dulu';
     if (_tujuan == null) return 'Pilih tujuan pengiriman dulu';
     if (_ongkir == null) return 'Pilih kurir dulu';
     if (_tunai && _kembalian < 0) return 'Isi jumlah uang tunai dulu';
@@ -83,8 +87,16 @@ class _PaymentPageState extends State<PaymentPage> {
       final profil = await AkunApi.profil();
       if (mounted) setState(() => _profil = profil);
     } on ServerGagal {
-      // Tanpa alamat akun, pesanan tetap bisa dibuat
+      // Alamat tidak tampil, tetapi server tetap memeriksanya saat memesan
     }
+  }
+
+  Future<void> _lengkapiData() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const UpdateUserPage(pesan: pesanLengkapi)),
+    );
+    if (mounted) await _muatProfil();
   }
 
   void _ongkirDipilih(Tujuan? tujuan, Ongkir? ongkir) {
@@ -248,7 +260,14 @@ class _PaymentPageState extends State<PaymentPage> {
         children: [
           if (profil != null) ...[
             const JudulBagian('Penerima'),
-            Row(
+            if (_belumLengkap)
+              TombolGaris(
+                teks: 'Lengkapi Nomor HP dan Alamat',
+                ikon: Icons.edit_location_alt_outlined,
+                onTekan: _lengkapiData,
+              )
+            else
+              Row(
               children: [
                 const IkonBulat(Icons.person_rounded),
                 const SizedBox(width: 12),
@@ -322,6 +341,7 @@ class _PaymentPageState extends State<PaymentPage> {
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
           for (final MapEntry(:key, :value) in nominal.entries)
             ActionChip(

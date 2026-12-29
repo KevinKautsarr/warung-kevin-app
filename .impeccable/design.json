@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T17:04:21+07:00",
+  "title": "Design System: Warung Kevin",
+  "extensions": {
+    "colorMeta": {
+      "oranye-bara": {
+        "role": "primary",
+        "displayName": "Oranye Bara",
+        "canonical": "#CC3D00",
+        "tonalRamp": [
+          "#451A08",
+          "#852800",
+          "#C23A00",
+          "#FA4B00",
+          "#FF7438",
+          "#FF9B70",
+          "#FFC6AD",
+          "#FCEEE8"
+        ]
+      },
+      "persik": {
+        "role": "secondary",
+        "displayName": "Persik",
+        "canonical": "#FFDECB",
+        "tonalRamp": [
+          "#451E08",
+          "#853000",
+          "#C24700",
+          "#FA5B00",
+          "#FF8138",
+          "#FFA470",
+          "#FFCBAD",
+          "#FCF0E8"
+        ]
+      },
+      "kuning-pesanan": {
+        "role": "secondary",
+        "displayName": "Kuning Pesanan",
+        "canonical": "#FFC94A",
+        "tonalRamp": [
+          "#453308",
+          "#855D00",
+          "#C28800",
+          "#FAAF00",
+          "#FFC438",
+          "#FFD470",
+          "#FFE7AD",
+          "#FCF6E8"
+        ]
+      },
+      "latar-abu": {
+        "role": "neutral",
+        "displayName": "Latar Abu",
+        "canonical": "#F6F5F8",
+        "tonalRamp": [
+          "#24212C",
+          "#3E374E",
+          "#5B5072",
+          "#766793",
+          "#968AAD",
+          "#B3ABC4",
+          "#D4CFDD",
+          "#F2F0F4"
+        ]
+      },
+      "gelap-arang": {
+        "role": "neutral",
+        "displayName": "Gelap Arang",
+        "canonical": "#231F2A",
+        "tonalRamp": [
+          "#25222B",
+          "#40384C",
+          "#5D5270",
+          "#786A90",
+          "#978DAB",
+          "#B5ADC2",
+          "#D5D0DC",
+          "#F2F1F4"
+        ]
+      },
+      "bahaya": {
+        "role": "error",
+        "displayName": "Bahaya",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#3C1310",
+          "#721813",
+          "#A6231C",
+          "#D62D24",
+          "#E25C55",
+          "#EB8A85",
+          "#F3BCB9",
+          "#FAECEB"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Judul halaman dan total akhir"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Isi"
+      }
+    },
+    "shadows": [
+      {
+        "name": "mengambang",
+        "value": "0 8px 24px rgb(35 31 42 / .12)",
+        "purpose": "Bagian yang mengambang"
+      },
+      {
+        "name": "kartu-admin",
+        "value": "0 8px 24px rgb(35 31 42 / .07)",
+        "purpose": "Kartu admin"
+      }
+    ],
+    "motion": [
+      {
+        "name": "warna",
+        "value": "150ms ease",
+        "purpose": "Perubahan warna tombol admin"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "admin-hp",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Tombol utama",
+      "kind": "button",
+      "refersTo": "tombol-utama",
+      "description": "Tindakan utama",
+      "html": "<button class=\"ds-utama\">Buat Pesanan</button>",
+      "css": ".ds-utama{background:#CC3D00;color:#fff;border:0;border-radius:26px;height:52px;padding:0 24px;font:700 16px Roboto,sans-serif;}.ds-utama:hover{background:#A63100}.ds-utama:focus-visible{outline:3px solid #CC3D00;outline-offset:2px}"
+    },
+    {
+      "name": "Tombol garis",
+      "kind": "button",
+      "refersTo": "tombol-garis",
+      "description": "Tindakan kedua",
+      "html": "<button class=\"ds-garis\">Cek Status</button>",
+      "css": ".ds-garis{background:#fff;color:#231F2A;border:1px solid #DDD9E3;border-radius:26px;height:52px;padding:0 24px;font:700 16px Roboto,sans-serif;}.ds-garis:hover{background:#F6F5F8}.ds-garis:focus-visible{outline:3px solid #CC3D00;outline-offset:2px}"
+    },
+    {
+      "name": "Isian",
+      "kind": "input",
+      "refersTo": "isian",
+      "description": "Isian form",
+      "html": "<input class=\"ds-isian\" placeholder=\"Username\">",
+      "css": ".ds-isian{background:#F6F5F8;color:#231F2A;border:1px solid #DDD9E3;border-radius:16px;height:52px;padding:0 16px;font:16px Roboto,sans-serif}.ds-isian:focus{outline:2px solid #CC3D00}"
+    },
+    {
+      "name": "Chip kategori",
+      "kind": "chip",
+      "refersTo": "chip-terpilih",
+      "description": "Pilihan kategori yang aktif",
+      "html": "<button class=\"ds-chip\">Menu Ikan</button>",
+      "css": ".ds-chip{background:#CC3D00;color:#fff;border:0;border-radius:18px;height:36px;padding:0 16px;font:600 14px Roboto,sans-serif}.ds-chip:focus-visible{outline:3px solid #CC3D00;outline-offset:2px}"
+    },
+    {
+      "name": "Kartu",
+      "kind": "card",
+      "refersTo": "kartu",
+      "description": "Wadah isi",
+      "html": "<div class=\"ds-kartu\"><b>Ringkasan pembayaran</b><p>1 x Nila Bakar Kecap</p></div>",
+      "css": ".ds-kartu{background:#fff;color:#231F2A;border-radius:24px;padding:20px;font:14px Roboto,sans-serif}"
+    },
+    {
+      "name": "Bar total",
+      "kind": "custom",
+      "refersTo": "bar-total",
+      "description": "Total belanja yang mengambang",
+      "html": "<div class=\"ds-total\"><b>Rp. 51.000</b><button>Bayar</button></div>",
+      "css": ".ds-total{display:flex;justify-content:space-between;align-items:center;background:#231F2A;color:#fff;border-radius:32px;padding:8px 8px 8px 20px;font:18px Roboto,sans-serif}.ds-total button{background:#CC3D00;color:#fff;border:0;border-radius:24px;height:44px;padding:0 20px;font:700 15px Roboto,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Bara di Meja Terang",
+    "overview": "Latar terang dan kartu putih menonjolkan foto makanan. Oranye bara dipakai untuk tindakan dan pilihan aktif.",
+    "keyCharacteristics": [
+      "Foto makanan adalah tombol pesan",
+      "Satu warna aksen",
+      "Bar gelap untuk total"
+    ],
+    "rules": [
+      {
+        "name": "Aturan Kuning",
+        "body": "Kuning hanya berarti sudah dipesan atau menunggu.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Pakai warna dari app_colors.dart dan style.css",
+      "Sertakan tulisan pada setiap warna status"
+    ],
+    "donts": [
+      "Membuat diskon atau rating tanpa data",
+      "Menulis teks di atas foto makanan"
+    ]
+  }
+}

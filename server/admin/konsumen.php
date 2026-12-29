@@ -56,25 +56,25 @@ kepala('Kelola Konsumen');
     <label>Cari nama, username, atau nomor HP
         <input type="search" name="cari" value="<?= e($cari) ?>"></label>
     <button class="tombol garis">Cari</button>
-    <a class="tombol" href="form_konsumen.php">Tambah Konsumen</a>
+    <a class="tombol kanan" href="form_konsumen.php"><?= ikon('tambah') ?>Tambah Konsumen</a>
 </form>
 <div class="kartu gulir">
 <?php if (!$konsumen): ?>
-<p><?= $cari === '' ? 'Belum ada konsumen' : 'Konsumen tidak ditemukan' ?></p>
+<p class="kartu kosong"><?= $cari === '' ? 'Belum ada konsumen' : 'Konsumen tidak ditemukan' ?></p>
 <?php else: ?>
-<table>
+<table class="susun">
     <tr>
         <th>Nama</th><th>Username</th><th>Nomor HP</th><th>Alamat</th>
         <th class="angka">Pesanan</th><th class="angka">Belanja Lunas</th><th>Aksi</th>
     </tr>
     <?php foreach ($konsumen as $k): ?>
     <tr>
-        <td class="panjang"><?= e($k['nama']) ?></td>
-        <td><?= e($k['user_id']) ?></td>
-        <td><?= e($k['no_hp'] ?: '-') ?></td>
-        <td class="panjang"><?= e($k['alamat'] ?: '-') ?></td>
-        <td class="angka"><?= $k['pesanan'] ?></td>
-        <td class="angka"><?= rupiah($k['belanja']) ?></td>
+        <td class="panjang" data-judul="Nama"><b><?= e($k['nama']) ?></b></td>
+        <td data-judul="Username"><?= e($k['user_id']) ?></td>
+        <td data-judul="Nomor HP"><?= e($k['no_hp'] ?: '-') ?></td>
+        <td class="panjang" data-judul="Alamat"><?= e($k['alamat'] ?: '-') ?></td>
+        <td class="angka" data-judul="Pesanan"><?= $k['pesanan'] ?></td>
+        <td class="angka" data-judul="Belanja Lunas"><?= rupiah($k['belanja']) ?></td>
         <td class="aksi">
             <a class="tombol garis" href="form_konsumen.php?id=<?= $k['id'] ?>">Edit</a>
             <form method="post" onsubmit="return confirm('Hapus konsumen ini?')">

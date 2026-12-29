@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kevin/dashboard_page.dart';
 import 'package:warung_kevin/google_akun.dart';
 import 'package:warung_kevin/login_page.dart';
+import 'package:warung_kevin/payment_page.dart';
 import 'package:warung_kevin/produk_api.dart';
+import 'package:warung_kevin/riwayat.dart';
 import 'package:warung_kevin/server.dart';
 import 'package:warung_kevin/sesi.dart';
 import 'package:warung_kevin/tema.dart';
@@ -55,6 +57,15 @@ void main() {
     expect(find.byType(UpdateUserPage), findsOneWidget);
     expect(find.textContaining('Lengkapi nomor HP dan alamat'), findsOneWidget);
     expect(find.text('Password Lama'), findsNothing);
+    expect(find.text('Username'), findsNothing);
+    // Tidak bisa disimpan selama masih kosong
+    terkirim.clear();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(terkirim['profil.php'], isNull);
+    await tester.tap(find.text('Nanti Saja'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DashboardPage), findsOneWidget);
   });
 
   testWidgets('Dibatalkan berarti kembali tanpa pesan salah', (tester) async {
@@ -71,5 +82,31 @@ void main() {
     await tekanGoogle(tester, () async => 'a.b.c', jawaban: '{"message": "Login Google gagal"}', status: 401);
     expect(find.text('Login Google gagal'), findsOneWidget);
     expect(Sesi.token, isNull);
+  });
+
+  testWidgets('Tanpa nomor HP dan alamat belum bisa memesan', (tester) async {
+    Sesi.token = 'abc';
+    var isi = profil;
+    ProdukApi.client = MockClient((_) async => http.Response(isi, 200));
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: temaWarung(),
+      home: const PaymentPage(total: 25000, pesanan: [
+        ItemRiwayat(kode: 'B-0001', nama: 'Nila Bakar Kecap', harga: 25000, jumlah: 1),
+      ]),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Lengkapi nomor HP dan alamat dulu'), findsOneWidget);
+
+    await tester.tap(find.text('Lengkapi Nomor HP dan Alamat'));
+    await tester.pumpAndSettle();
+    isi = profil.replaceFirst('"no_hp": ""', '"no_hp": "0812"')
+        .replaceFirst('"alamat": ""', '"alamat": "Demak"');
+    await tester.tap(find.text('Nanti Saja'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lengkapi nomor HP dan alamat dulu'), findsNothing);
+    expect(find.text('Demak'), findsOneWidget);
   });
 }

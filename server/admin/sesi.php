@@ -45,6 +45,37 @@ function inputToken()
     return '<input type="hidden" name="token" value="' . e($_SESSION['token']) . '">';
 }
 
+// Ikon garis untuk menu, digambar dengan ketebalan yang sama
+function ikon($nama)
+{
+    $gambar = [
+        'index' => '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+        'produk' => '<path d="M3 12s3.5-6 9-6c3.5 0 6 2.5 7 4l2.5-2v8L19 14c-1 1.5-3.5 4-7 4-5.5 0-9-6-9-6z"/><path d="M8 11.5v.01"/>',
+        'pesanan' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12.5h5"/>',
+        'konsumen' => '<circle cx="12" cy="8" r="4"/><path d="M4 20c.8-3.6 4-5.5 8-5.5s7.2 1.9 8 5.5"/>',
+        'laporan' => '<path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/>',
+        'tambah' => '<path d="M12 5v14M5 12h14"/>',
+        'unduh' => '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    ];
+    return '<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true">' . $gambar[$nama] . '</svg>';
+}
+
+// Foto produk, atau kotak lembut jika belum ada fotonya
+function fotoProduk($gambar)
+{
+    return $gambar
+        ? '<img class="foto" src="../gambar/' . e(rawurlencode($gambar)) . '" alt="">'
+        : '<span class="foto"></span>';
+}
+
+// Tulisan status yang sama dengan di aplikasi
+function lencanaStatus($status)
+{
+    $nama = ['lunas' => 'Lunas', 'dicek' => 'Bukti perlu dicek', 'ditolak' => 'Bukti ditolak',
+        'gagal' => 'Gagal', 'menunggu' => 'Menunggu bayar'][$status] ?? ucfirst($status);
+    return '<span class="status ' . e($status) . '">' . e($nama) . '</span>';
+}
+
 // Bagian atas halaman: menu samping dan judul
 function kepala($judul)
 {
@@ -64,10 +95,10 @@ function kepala($judul)
 <body>
 <aside>
     <div class="merek"><img src="logo.png" alt=""> Warung Kevin</div>
-    <nav>
+    <nav aria-label="Menu admin">
         <?php foreach (['index' => 'Dashboard', 'produk' => 'Produk', 'pesanan' => 'Pesanan',
             'konsumen' => 'Konsumen', 'laporan' => 'Laporan'] as $file => $menu): ?>
-        <a href="<?= $file ?>.php" class="<?= str_contains($judul, $menu) ? 'aktif' : '' ?>"><?= $menu ?></a>
+        <a href="<?= $file ?>.php" <?= str_contains($judul, $menu) ? 'class="aktif" aria-current="page"' : '' ?>><?= ikon($file), $menu ?></a>
         <?php endforeach ?>
     </nav>
 </aside>

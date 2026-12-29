@@ -71,6 +71,18 @@ void main() {
     expect(find.byType(DashboardPage), findsOneWidget);
   });
 
+  testWidgets('Tombol Kembali di Daftar membuka Masuk', (tester) async {
+    await bukaAplikasi(tester);
+    await tekan(tester, find.text('Belum punya akun? Registrasi'));
+    expect(find.text('Buat Akun Baru'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Selamat Datang'), findsOneWidget);
+    await tekan(tester, find.text('Belum punya akun? Registrasi'));
+    await tekan(tester, find.text('Kembali'));
+    expect(find.text('Selamat Datang'), findsOneWidget);
+  });
+
   testWidgets('Daftar mengirim semua isian lalu membuka dashboard', (tester) async {
     server({'daftar.php': akunBaru});
     await bukaAplikasi(tester);

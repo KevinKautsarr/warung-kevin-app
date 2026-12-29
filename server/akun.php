@@ -131,3 +131,9 @@ function periksaAkun($d)
         default => '',
     };
 }
+
+// Nomor HP dan alamat wajib ada sebelum memesan. Akun Google baru belum memilikinya
+function dataLengkap($konsumen)
+{
+    return $konsumen['no_hp'] !== '' && $konsumen['alamat'] !== '';
+}

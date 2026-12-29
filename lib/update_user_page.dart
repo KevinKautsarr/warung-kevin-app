@@ -3,6 +3,11 @@ import 'akun_api.dart';
 import 'komponen.dart';
 import 'server.dart';
 
+// Petunjuk untuk akun Google yang belum punya data pengiriman
+const pesanLengkapi =
+    'Lengkapi nomor HP dan alamat agar pesanan bisa dikirim. '
+    'Cukup diisi sekali.';
+
 // Halaman untuk mengubah username, password, dan data pengiriman di server
 class UpdateUserPage extends StatefulWidget {
   // Petunjuk di atas form, misalnya untuk akun Google yang baru dibuat
@@ -22,6 +27,9 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
   final _nama = TextEditingController();
   final _noHp = TextEditingController();
   final _alamat = TextEditingController();
+
+  // Saat melengkapi data, username dan password tidak perlu ditanyakan
+  bool get _hanyaPengiriman => widget.pesan != null;
 
   Profil? _profil;
   bool _sibuk = false;
@@ -93,9 +101,9 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
         passwordBaru: _passwordBaru.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data akun berhasil diperbarui')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Data akun berhasil diperbarui')));
       Navigator.pop(context);
     } on SesiHabis {
       return;
@@ -123,38 +131,39 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
         children: [
           if (_pesan != null)
             KotakPesan(_pesan!, status: _pesan == widget.pesan ? 'dicek' : 'gagal'),
-          const JudulBagian('Username dan password'),
-          KolomIsian(
-            controller: _user,
-            label: 'Username',
-            ikon: Icons.person_outline,
-            kesalahan: _salahUser,
-            onUbah: _hapusPesan,
-            // Username lama yang tidak diubah tetap boleh dipakai
-            periksa: (nilai) =>
-                nilai.trim() == _profil!.userId ? null : periksaUsername(nilai),
-          ),
-          if (_profil!.punyaPassword)
+          if (!_hanyaPengiriman) ...[
+            const JudulBagian('Username dan password'),
             KolomIsian(
-              controller: _passwordLama,
-              label: 'Password Lama',
-              ikon: Icons.lock_outline,
-              sandi: true,
-              kesalahan: _salahPassword,
+              controller: _user,
+              label: 'Username',
+              ikon: Icons.person_outline,
+              kesalahan: _salahUser,
               onUbah: _hapusPesan,
-              periksa: _periksaPasswordLama,
+              // Username lama yang tidak diubah tetap boleh dipakai
+              periksa: (nilai) => nilai.trim() == _profil!.userId ? null : periksaUsername(nilai),
             ),
-          KolomIsian(
-            controller: _passwordBaru,
-            label: 'Password Baru',
-            ikon: Icons.lock_reset,
-            sandi: true,
-            bantuan: _profil!.punyaPassword
-                ? 'Kosongkan jika tidak ingin diganti'
-                : 'Boleh dikosongkan, Anda masuk dengan Google',
-            periksa: (nilai) => nilai.isEmpty ? null : periksaPassword(nilai),
-          ),
-          const SizedBox(height: 16),
+            if (_profil!.punyaPassword)
+              KolomIsian(
+                controller: _passwordLama,
+                label: 'Password Lama',
+                ikon: Icons.lock_outline,
+                sandi: true,
+                kesalahan: _salahPassword,
+                onUbah: _hapusPesan,
+                periksa: _periksaPasswordLama,
+              ),
+            KolomIsian(
+              controller: _passwordBaru,
+              label: 'Password Baru',
+              ikon: Icons.lock_reset,
+              sandi: true,
+              bantuan: _profil!.punyaPassword
+                  ? 'Kosongkan jika tidak ingin diganti'
+                  : 'Boleh dikosongkan, Anda masuk dengan Google',
+              periksa: (nilai) => nilai.isEmpty ? null : periksaPassword(nilai),
+            ),
+            const SizedBox(height: 16),
+          ],
           const JudulBagian('Data pengiriman'),
           KolomIsian(
             controller: _nama,
@@ -178,10 +187,14 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
             baris: 3,
             periksa: periksaAlamat,
           ),
-          TombolUtama(teks: 'Update', sibuk: _sibuk, onTekan: _simpan),
+          TombolUtama(
+            teks: _hanyaPengiriman ? 'Simpan' : 'Update',
+            sibuk: _sibuk,
+            onTekan: _simpan,
+          ),
           const SizedBox(height: 12),
           TombolGaris(
-            teks: 'Cancel',
+            teks: _hanyaPengiriman ? 'Nanti Saja' : 'Cancel',
             onTekan: _sibuk ? null : () => Navigator.pop(context),
           ),
         ],
@@ -192,7 +205,7 @@ class _UpdateUserPageState extends State<UpdateUserPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Update User & Password')),
+      appBar: AppBar(title: Text(_hanyaPengiriman ? 'Lengkapi Data' : 'Update User & Password')),
       body: _gagalMuat != null
           ? KeadaanKosong(
               ikon: Icons.cloud_off_rounded,

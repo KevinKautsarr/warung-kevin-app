@@ -46,12 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="login">
 <form method="post" class="kartu">
-    <img src="logo.png" alt="">
+    <img src="ikan_api.png" alt="">
     <h1>Admin Warung Kevin</h1>
     <?php if ($error): ?><p class="pesan gagal"><?= e($error) ?></p><?php endif ?>
     <?= inputToken() ?>
-    <label>User ID <input name="user_id" value="<?= e($_POST['user_id'] ?? '') ?>" required autofocus></label>
-    <label>Password <input type="password" name="password" required></label>
+    <label>User ID <input name="user_id" autocomplete="username" value="<?= e($_POST['user_id'] ?? '') ?>" required autofocus></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
     <button class="tombol">Login</button>
 </form>
 </body>

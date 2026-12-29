@@ -45,21 +45,21 @@ kepala('Pesanan');
     <a href="pesanan.php?perlu=1" <?= $perlu ? 'aria-current="page"' : '' ?>>Perlu Dicek</a>
 </nav>
 <div class="kartu gulir">
-<table class="pesanan">
+<table class="susun">
     <tr>
         <th>Waktu</th><th>Pembeli</th><th>Pesanan</th>
         <th class="angka">Total</th><th>Metode</th><th>Status</th><th>Aksi</th>
     </tr>
     <?php foreach ($pesanan as $p): ?>
     <tr>
-        <td><?= e(date('d/m/Y H:i', strtotime($p['waktu']))) ?></td>
-        <td class="panjang"><?= e($p['pembeli']) ?><?php if ($p['alamat']): ?><br><small><?= e("{$p['no_hp']}, {$p['alamat']}") ?></small><?php endif ?></td>
-        <td class="panjang"><?= e($p['isi']) ?><br><small><?= e("{$p['kurir']} ke {$p['tujuan']}") ?></small></td>
-        <td class="angka"><?= rupiah($p['total']) ?></td>
-        <td><?= e(ucfirst($p['metode'])) ?>
-            <?php if ($p['metode'] === 'tunai'): ?><br><small>Bayar <?= rupiah($p['dibayar']) ?><br>Kembali <?= rupiah($p['kembali']) ?></small><?php endif ?>
+        <td data-judul="Waktu"><?= e(date('d/m/Y H:i', strtotime($p['waktu']))) ?></td>
+        <td class="panjang" data-judul="Pembeli"><span><b><?= e($p['pembeli']) ?></b><?php if ($p['alamat']): ?><br><small><?= e("{$p['no_hp']}, {$p['alamat']}") ?></small><?php endif ?></span></td>
+        <td class="panjang" data-judul="Pesanan"><span><?= e($p['isi']) ?><br><small><?= e("{$p['kurir']} ke {$p['tujuan']}") ?></small></span></td>
+        <td class="angka" data-judul="Total"><?= rupiah($p['total']) ?></td>
+        <td data-judul="Metode"><span><?= e(ucfirst($p['metode'])) ?>
+            <?php if ($p['metode'] === 'tunai'): ?><br><small>Bayar <?= rupiah($p['dibayar']) ?><br>Kembali <?= rupiah($p['kembali']) ?></small><?php endif ?></span>
         </td>
-        <td><span class="status <?= e($p['status']) ?>"><?= e(ucfirst($p['status'])) ?></span></td>
+        <td data-judul="Status"><?= lencanaStatus($p['status']) ?></td>
         <td class="aksi">
             <?php if ($p['bukti']): ?>
             <a class="tombol garis" href="bukti.php?order_id=<?= e(urlencode($p['order_id'])) ?>" target="_blank">Bukti</a>
@@ -78,6 +78,6 @@ kepala('Pesanan');
     </tr>
     <?php endforeach ?>
 </table>
-<?php if (!$pesanan): ?><p><?= $perlu ? 'Tidak ada pesanan yang perlu dicek' : 'Belum ada pesanan' ?></p><?php endif ?>
+<?php if (!$pesanan): ?><p class="kosong"><?= $perlu ? 'Tidak ada pesanan yang perlu dicek' : 'Belum ada pesanan' ?></p><?php endif ?>
 </div>
 <?php kaki();

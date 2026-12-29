@@ -1,8 +1,10 @@
-import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'sesi.dart';
 import 'app_colors.dart';
 import 'dashboard_page.dart';
+import 'latar_hangat.dart';
 import 'login_page.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -14,288 +16,143 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  // ─── Kontroler & Animasi ──────────────────────────────────────────────────
-  late AnimationController _controller;
+  late final AnimationController _gerak = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
 
-  // Logo: fade 0→1 dan scale 0.85→1.0 (Interval 0.0→0.55)
-  late Animation<double> _logoFade;
-  late Animation<double> _logoScale;
+  // Seperlima waktu terakhir diam agar tulisan sempat dibaca.
+  // Api menyala dari bawah ke atas, disusul tulisan satu per satu
+  late final Animation<double> _nyala = _bagian(0, 0.42);
+  late final Animation<double> _sambutan = _bagian(0.25, 0.54);
+  late final Animation<double> _nama = _bagian(0.32, 0.67);
+  late final Animation<double> _slogan = _bagian(0.46, 0.8);
 
-  // Teks "Warung Kevin": fade dan geser naik 16px (Interval 0.4→0.8)
-  late Animation<double> _nameFade;
-  late Animation<Offset> _nameSlide;
+  bool _sudahMulai = false;
 
-  // Teks "Selamat Datang" (Interval 0.4→0.8)
-  late Animation<double> _greetFade;
-
-  // Tagline "Ikan Bakar Segar" (Interval 0.6→1.0)
-  late Animation<double> _tagFade;
-
-  // Indikator progres dan versi (Interval 0.7→1.0)
-  late Animation<double> _bottomFade;
-
-  // Simpan future sesi agar bisa di-await paralel dengan animasi
-  late Future<void> _sesiFuture;
-
-  // Apakah precacheImage sudah dipanggil (untuk menghindari panggilan ganda)
-  bool _imagePrecached = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Mulai muat sesi login BERSAMAAN dengan animasi (paralel)
-    _sesiFuture = Sesi.muat();
-
-    // ── Kontroler animasi: total 1,5 detik ──────────────────────────────────
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-
-    // Logo fade
-    _logoFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
-      ),
-    );
-
-    // Logo scale dengan easeOutBack untuk efek "melenting"
-    _logoScale = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack),
-      ),
-    );
-
-    // Teks sambutan
-    _greetFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
-      ),
-    );
-
-    // Nama toko: fade dan slide naik 16px
-    _nameFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
-      ),
-    );
-    _nameSlide = Tween<Offset>(
-      begin: const Offset(0, 0.5), // ≈ 16px relatif terhadap tinggi teks
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
-      ),
-    );
-
-    // Tagline muncul paling akhir
-    _tagFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.6, 1.0, curve: Curves.easeOut),
-      ),
-    );
-
-    // Progress bar & versi
-    _bottomFade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.7, 1.0, curve: Curves.easeOut),
-      ),
-    );
-
-    // Mulai animasi, lalu navigasi segera setelah animasi + sesi keduanya selesai
-    _mulaiSplash();
-  }
-
-  // Mulai animasi dan tunggu PARALEL: animasi selesai & sesi dimuat
-  Future<void> _mulaiSplash() async {
-    // Jalankan animasi (1,5 detik) dan sesi secara bersamaan (tipe eksplisit agar Dart tidak salah infer)
-    await Future.wait<dynamic>([
-      _controller.forward(),
-      _sesiFuture,
-    ]);
-
-    // Tambah jeda singkat agar splash tidak terlalu kilat (total 2 detik)
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    if (!mounted) return;
-    _navigasi();
-  }
-
-  // Periksa status login lalu pindah halaman dengan FadeTransition 400 ms
-  void _navigasi() {
-    final bool sudahLogin = Sesi.token != null;
-
-    Navigator.pushReplacement(
-      context,
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 400),
-        pageBuilder: (ctx, a1, a2) =>
-            sudahLogin ? const DashboardPage() : const LoginPage(),
-        // Efek fade halus saat berpindah halaman
-        transitionsBuilder: (ctx2, anim, a3, child) =>
-            FadeTransition(opacity: anim, child: child),
-      ),
-    );
-  }
+  Animation<double> _bagian(double awal, double akhir) => CurvedAnimation(
+        parent: _gerak,
+        curve: Interval(awal, akhir, curve: Curves.easeOutQuart),
+      );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Pra-muat gambar logo agar tidak berkedip saat pertama tampil
-    if (!_imagePrecached) {
-      _imagePrecached = true;
-      precacheImage(const AssetImage('assets/images/ikan_api.png'), context)
-          .catchError((e) {
-        debugPrint('[SplashScreen] precacheImage gagal: $e');
-      });
+    if (_sudahMulai) return;
+    _sudahMulai = true;
+    precacheImage(const AssetImage('assets/images/ikan_api.png'), context);
+    _mulai();
+  }
+
+  // Sesi login dibaca bersamaan dengan animasi, seluruhnya paling lama 2 detik
+  Future<void> _mulai() async {
+    final sesi = Sesi.muat();
+    // Hormati pengaturan HP yang mematikan animasi
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _gerak.value = 1;
+    } else {
+      await _gerak.forward();
     }
+    await sesi;
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 550),
+        pageBuilder: (_, _, _) =>
+            Sesi.token != null ? const DashboardPage() : const LoginPage(),
+        transitionsBuilder: (_, animasi, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animasi, curve: Curves.easeOut),
+          child: child,
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
-    // Bersihkan kontroler animasi saat widget dihancurkan
-    _controller.dispose();
+    _gerak.dispose();
     super.dispose();
   }
 
+  // Tulisan muncul sambil naik sedikit
+  Widget _muncul(Animation<double> animasi, Widget child) => FadeTransition(
+        opacity: animasi,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(animasi),
+          child: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.persik,
-      body: SafeArea(
-        child: Stack(
+    final huruf = Theme.of(context).textTheme;
+    final lebar = min(MediaQuery.sizeOf(context).width * 0.68, 320.0);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.persik,
+        body: Stack(
+          fit: StackFit.expand,
           children: [
-            // ── Konten utama di tengah ────────────────────────────────────
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ── Logo + lingkaran berdenyut ─────────────────────────
-                  SizedBox(
-                    width: 260,
-                    height: 260,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        // Logo dengan animasi fade + scale
-                        FadeTransition(
-                          opacity: _logoFade,
-                          child: ScaleTransition(
-                            scale: _logoScale,
-                            child: Image.asset(
-                              'assets/images/ikan_api.png',
-                              width: 220,
-                              // errorBuilder: tetap ada untuk fallback & debug
-                              errorBuilder: (context, error, stackTrace) {
-                                debugPrint(
-                                  '[SplashScreen] Logo gagal dimuat: $error',
-                                );
-                                return const Icon(
-                                  Icons.restaurant,
-                                  size: 100,
-                                  color: AppColors.teksUtama,
-                                );
-                              },
-                            ),
+            FadeTransition(opacity: _nyala, child: const LatarHangat()),
+            CustomPaint(painter: _PercikanBara(_gerak)),
+            SafeArea(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedBuilder(
+                        animation: _nyala,
+                        builder: (_, gambar) => ClipRect(
+                          clipper: _DariBawah(_nyala.value),
+                          child: Transform.scale(
+                            scaleY: 0.8 + 0.2 * _nyala.value,
+                            alignment: Alignment.bottomCenter,
+                            child: gambar,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // ── Teks sambutan kecil ───────────────────────────────
-                  FadeTransition(
-                    opacity: _greetFade,
-                    child: const Text(
-                      'Selamat Datang di',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppColors.teksUtama,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  // ── Nama toko: fade + slide naik ──────────────────────
-                  FadeTransition(
-                    opacity: _nameFade,
-                    child: SlideTransition(
-                      position: _nameSlide,
-                      child: const Text(
-                        'Warung Kevin',
-                        style: TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.teksUtama,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // ── Tagline kecil ─────────────────────────────────────
-                  FadeTransition(
-                    opacity: _tagFade,
-                    child: Text(
-                      'Ikan Bakar Segar',
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: AppColors.teksUtama,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── Progress bar tipis + versi di bagian bawah ───────────────
-            Positioned(
-              bottom: 32,
-              left: 0,
-              right: 0,
-              child: FadeTransition(
-                opacity: _bottomFade,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // LinearProgressIndicator lebar 120px, tinggi 3px
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: SizedBox(
-                        width: 120,
-                        height: 3,
-                        child: LinearProgressIndicator(
-                          backgroundColor:
-                              AppColors.utama.withAlpha(40),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.utama,
+                        // Gambar ini terbang ke tempatnya di halaman Masuk
+                        child: Hero(
+                          tag: 'ikan-api',
+                          child: Image.asset(
+                            'assets/images/ikan_api.png',
+                            width: lebar,
+                            excludeFromSemantics: true,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    // Label versi sangat kecil
-                    Text(
-                      'v1.0',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.teksUtama,
+                      const SizedBox(height: 32),
+                      _muncul(
+                        _sambutan,
+                        Text('Selamat Datang di', style: huruf.titleMedium),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      _muncul(
+                        _nama,
+                        Text(
+                          'Warung Kevin',
+                          style: huruf.headlineMedium?.copyWith(
+                            fontSize: 44,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _muncul(
+                        _slogan,
+                        Text(
+                          'Ikan Bakar Segar',
+                          style: huruf.titleMedium?.copyWith(color: AppColors.utamaTua),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -304,4 +161,56 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
   }
+}
+
+// Menampilkan gambar mulai dari bawah, seperti api yang membesar
+class _DariBawah extends CustomClipper<Rect> {
+  const _DariBawah(this.bagian);
+
+  final double bagian;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, size.height * (1 - bagian), size.width, size.height);
+
+  @override
+  bool shouldReclip(_DariBawah lama) => lama.bagian != bagian;
+}
+
+// Percikan bara yang naik dari api lalu padam sebelum splash selesai
+class _PercikanBara extends CustomPainter {
+  _PercikanBara(this.gerak) : super(repaint: gerak);
+
+  final Animation<double> gerak;
+
+  // (posisi mendatar, saat mulai, tinggi naik, jari-jari)
+  static const _titik = [
+    (-0.24, 0.20, 0.34, 3.5),
+    (-0.13, 0.32, 0.42, 2.5),
+    (-0.04, 0.14, 0.46, 4.0),
+    (0.05, 0.38, 0.38, 3.0),
+    (0.12, 0.24, 0.48, 2.5),
+    (0.20, 0.30, 0.36, 4.0),
+    (0.28, 0.16, 0.30, 2.5),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (x, mulai, naik, jari) in _titik) {
+      final t = ((gerak.value - mulai) / 0.55).clamp(0.0, 1.0);
+      if (t == 0 || t == 1) continue;
+      final jalan = Curves.easeOut.transform(t);
+      canvas.drawCircle(
+        Offset(
+          size.width * (0.5 + x) + sin(t * pi * 2 + x * 20) * 6,
+          size.height * (0.46 - naik * jalan),
+        ),
+        jari * (1 - t * 0.5),
+        Paint()..color = AppColors.utama.withValues(alpha: sin(t * pi) * 0.8),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PercikanBara lama) => lama.gerak != gerak;
 }

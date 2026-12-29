@@ -19,6 +19,9 @@ class Profil {
     this.punyaPassword = true,
   });
 
+  // Akun Google baru belum punya nomor HP dan alamat
+  bool get lengkap => noHp.isNotEmpty && alamat.isNotEmpty;
+
   factory Profil.fromJson(Map<String, dynamic> json) => Profil(
         userId: json['user_id'] as String? ?? '',
         nama: json['nama'] as String? ?? '',

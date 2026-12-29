@@ -31,6 +31,17 @@
 
   <title>warung_kevin</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Mode simulasi HP di Chrome memotong tombol Google sebesar ukuran bingkainya,
+       jadi bingkainya dibuat lebih besar tanpa mengubah tata letak -->
+  <style>
+    flt-platform-view div { overflow: visible !important; }
+    flt-platform-view iframe[id^="gsi"] {
+      min-width: 600px !important;
+      min-height: 200px !important;
+      margin: -2px -550px -158px -10px !important;
+      clip-path: inset(0 540px 154px 0);
+    }
+  </style>
 </head>
 <body>
   <!--

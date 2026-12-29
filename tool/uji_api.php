@@ -165,8 +165,16 @@ function ujiGoogle()
         && $profil['punya_password'] === false && $profil['alamat'] === '');
     cek('akun Google tidak bisa masuk dengan password kosong',
         panggil('POST', 'masuk.php', ['user_id' => $userId, 'password' => ''])[0] === 401);
+    cek('akun Google tanpa nomor HP dan alamat belum lengkap', !dataLengkap($profil));
+    [$s, $isi] = panggil('POST', 'pesan.php', ['items' => '{"B-0001":1}', 'id_tujuan' => 65042,
+        'tujuan' => 'PENDRIKAN KIDUL', 'kurir' => 'JNE REG', 'metode' => 'transfer',
+        'kunci' => bin2hex(random_bytes(16))], $token);
+    cek('pesanan tanpa nomor HP dan alamat ditolak', $s === 400
+        && $isi['message'] === 'Lengkapi nomor HP dan alamat dulu di Update User & Password');
     cek('akun Google bisa membuat password', panggil('POST', 'profil.php',
         ['no_hp' => '081200000000', 'alamat' => 'Mranggen', 'password_baru' => 'baru12345'], $token)[0] === 200);
+    cek('masuk Google lagi setelah diisi tidak diminta melengkapi',
+        akunGoogle($connection, $data) === $id && dataLengkap(panggil('GET', 'profil.php', [], $token)[1]));
     cek('akun biasa tercatat punya password', panggil('GET', 'profil.php', [], $token)[1]['punya_password'] === true);
 }
 

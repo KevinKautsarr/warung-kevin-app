@@ -5,6 +5,9 @@ require '../midtrans.php';
 require '../akun.php';
 wajibPost();
 $akun = wajibToken($connection);
+if (!dataLengkap($akun)) {
+    kirim(400, ['message' => 'Lengkapi nomor HP dan alamat dulu di Update User & Password']);
+}
 
 // Perkiraan berat tiap porsi dalam gram, sama dengan di aplikasi
 const BERAT_PER_ITEM = 500;

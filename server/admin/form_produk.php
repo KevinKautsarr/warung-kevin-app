@@ -3,6 +3,9 @@ require 'sesi.php';
 require '../gambar.php';
 wajibLogin();
 
+// Sama dengan pilihan kategori di aplikasi
+const KATEGORI = ['Menu Ikan', 'Gorengan', 'Pelengkap', 'Minuman'];
+
 // Jika ada kd_brg di alamat berarti mode edit
 $kode = $_GET['kd_brg'] ?? '';
 $edit = $kode !== '';
@@ -39,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Satuan wajib diisi, maksimal 10 karakter';
     } elseif ($b['deskripsi'] === '' || mb_strlen($b['deskripsi']) > 255) {
         $error = 'Deskripsi wajib diisi, maksimal 255 karakter';
-    } elseif (!in_array($b['kategori'], ['Menu Ikan', 'Minuman'], true)) {
+    } elseif (!in_array($b['kategori'], KATEGORI, true)) {
         $error = 'Kategori tidak dikenal';
     } else {
         foreach (['harga', 'harga_beli', 'stok', 'stok_min'] as $kolom) {
@@ -106,13 +109,17 @@ kepala($edit ? 'Edit Produk' : 'Tambah Produk');
     <label>Satuan <input name="satuan" maxlength="10" value="<?= e($b['satuan']) ?>" required></label>
     <label>Kategori
         <select name="kategori">
-            <?php foreach (['Menu Ikan', 'Minuman'] as $k): ?>
+            <?php foreach (KATEGORI as $k): ?>
             <option <?= $k === $b['kategori'] ? 'selected' : '' ?>><?= $k ?></option>
             <?php endforeach ?>
         </select>
     </label>
     <label class="lebar">Deskripsi <textarea name="deskripsi" maxlength="255" rows="3" required><?= e($b['deskripsi']) ?></textarea></label>
-    <label class="lebar">Gambar <input type="file" name="gambar" accept="image/jpeg,image/png,image/webp"></label>
+    <div class="lebar gambar-lama">
+        <?php if ($b['gambar']): ?><?= fotoProduk($b['gambar']) ?><?php endif ?>
+        <label>Gambar <input type="file" name="gambar" accept="image/jpeg,image/png,image/webp">
+            <small>JPG, PNG, atau WEBP, maksimal 2 MB</small></label>
+    </div>
     <div class="lebar">
         <button class="tombol">Simpan</button>
         <a class="tombol garis" href="produk.php">Batal</a>

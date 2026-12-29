@@ -29,5 +29,5 @@ kirim(200, [
     'token' => buatToken($connection, $id),
     'nama' => $konsumen['nama'],
     // Akun baru perlu mengisi nomor HP dan alamat
-    'lengkap' => $konsumen['no_hp'] !== '' && $konsumen['alamat'] !== '',
+    'lengkap' => dataLengkap($konsumen),
 ]);

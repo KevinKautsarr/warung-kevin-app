@@ -273,12 +273,12 @@ class _StatusPesananPageState extends State<StatusPesananPage> {
           const Divider(height: 24),
           Row(
             children: [
-              const Expanded(child: Text('Total')),
+              const Text('Total'),
               const SizedBox(width: 12),
-              Flexible(
-                flex: 2,
+              Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
                   child: Text(
                     formatRupiah(_transaksi.total),
                     style: Theme.of(context)

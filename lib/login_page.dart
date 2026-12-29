@@ -6,6 +6,7 @@ import 'app_colors.dart';
 import 'dashboard_page.dart';
 import 'google_akun.dart';
 import 'komponen.dart';
+import 'latar_hangat.dart';
 import 'logo_google.dart';
 import 'server.dart';
 import 'tombol_google.dart' if (dart.library.js_interop) 'tombol_google_web.dart';
@@ -125,8 +126,7 @@ class _LoginPageState extends State<LoginPage> {
       navigator.pushReplacement(MaterialPageRoute(builder: (_) => const DashboardPage()));
       if (!lengkap) {
         navigator.push(MaterialPageRoute(
-          builder: (_) => const UpdateUserPage(
-              pesan: 'Lengkapi nomor HP dan alamat agar pesanan bisa dikirim.'),
+          builder: (_) => const UpdateUserPage(pesan: pesanLengkapi),
         ));
       }
     } on ServerGagal catch (e) {
@@ -139,26 +139,32 @@ class _LoginPageState extends State<LoginPage> {
         _pesan = pesan;
       });
 
-  // Nama warung dan gambar ikan di bagian atas
+  // Gambar ikan dan nama warung di atas lembar isian. Saat mendaftar dibuat
+  // lebih pendek karena isiannya lebih banyak
   Widget _kepala() {
+    final ikan = Hero(
+      tag: 'ikan-api',
+      child: Image.asset('assets/images/ikan_api.png',
+          width: _daftar ? 96 : 176, excludeFromSemantics: true),
+    );
+    final nama = Text('Warung Kevin', style: Theme.of(context).textTheme.headlineSmall);
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 20, 16, 20),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 12, 8, 20),
+      child: _daftar
+          ? Row(
               children: [
-                Text('Warung Kevin', style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 4),
-                const Text('Ikan bakar dan minuman segar', style: TextStyle(fontSize: 16)),
+                TextButton.icon(
+                  onPressed: _sibuk ? null : _gantiMode,
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                  label: const Text('Kembali'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.teksUtama),
+                ),
+                const Spacer(),
+                ikan,
+                const SizedBox(width: 16),
               ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Image.asset('assets/images/ikan_api.png', width: 148, excludeFromSemantics: true),
-        ],
-      ),
+            )
+          : Column(children: [const SizedBox(height: 12), ikan, const SizedBox(height: 12), nama]),
     );
   }
 
@@ -171,16 +177,18 @@ class _LoginPageState extends State<LoginPage> {
           children: [
             Text(
               _daftar ? 'Buat Akun Baru' : 'Selamat Datang',
-              style: Theme.of(context).textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 4),
             Text(
               _daftar
                   ? 'Nomor HP dan alamat dipakai untuk pengiriman'
                   : 'Masuk untuk memesan dan melihat riwayat',
+              textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.teksRedup),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             if (_pesan != null) KotakPesan(_pesan!),
             if (_daftar) ...[
               KolomIsian(
@@ -239,16 +247,24 @@ class _LoginPageState extends State<LoginPage> {
               sibuk: _sibuk,
               onTekan: _kirim,
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Row(
                 children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('atau', style: TextStyle(color: AppColors.teksRedup)),
+                  const Expanded(child: Divider()),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        // Tombol Google di browser hanya berupa ikon
+                        '${_daftar ? 'atau daftar dengan' : 'atau masuk dengan'}${kIsWeb ? ' Google' : ''}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.teksRedup),
+                      ),
+                    ),
                   ),
-                  Expanded(child: Divider()),
+                  const Expanded(child: Divider()),
                 ],
               ),
             ),
@@ -271,29 +287,71 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  // Isian berbentuk pil dan tombol bergradasi, khusus halaman ini
+  ThemeData _tema(BuildContext context) {
+    final tema = Theme.of(context);
+    InputBorder pil(InputBorder? tepi) => (tepi! as OutlineInputBorder)
+        .copyWith(borderRadius: BorderRadius.circular(28));
+    final isian = tema.inputDecorationTheme;
+    return tema.copyWith(
+      inputDecorationTheme: isian.copyWith(
+        fillColor: Colors.white,
+        enabledBorder: pil(isian.enabledBorder),
+        focusedBorder: pil(isian.focusedBorder),
+        errorBorder: pil(isian.errorBorder),
+        focusedErrorBorder: pil(isian.focusedErrorBorder),
+        disabledBorder: pil(isian.disabledBorder),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: tema.elevatedButtonTheme.style?.copyWith(
+          backgroundBuilder: (_, keadaan, child) => keadaan.contains(WidgetState.disabled)
+              ? child!
+              : Ink(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFFD64300), Color(0xFF9E2A00)]),
+                  ),
+                  child: child,
+                ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: SingleChildScrollView(
-          child: ColoredBox(
-            color: AppColors.persik,
-            child: Column(
-              children: [
-                IsiTengah(child: _kepala()),
-                Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      // Tombol Kembali HP di halaman Daftar membuka Masuk, tidak menutup aplikasi
+      child: PopScope(
+        canPop: !_daftar,
+        onPopInvokedWithResult: (keluar, _) {
+          if (!keluar && !_sibuk) _gantiMode();
+        },
+        child: Theme(
+          data: _tema(context),
+          child: Scaffold(
+            backgroundColor: Colors.white,
+            body: SingleChildScrollView(
+              child: Stack(
+                children: [
+                  const Positioned(top: 0, left: 0, right: 0, height: 360, child: LatarHangat()),
+                  Column(
+                    children: [
+                      IsiTengah(child: _kepala()),
+                      Container(
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+                        ),
+                        padding: EdgeInsets.fromLTRB(
+                            24, 28, 24, 16 + MediaQuery.paddingOf(context).bottom),
+                        child: IsiTengah(child: _isiForm()),
+                      ),
+                    ],
                   ),
-                  padding: EdgeInsets.fromLTRB(
-                      24, 28, 24, 16 + MediaQuery.paddingOf(context).bottom),
-                  child: IsiTengah(child: _isiForm()),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
