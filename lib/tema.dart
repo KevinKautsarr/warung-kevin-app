@@ -68,6 +68,8 @@ ThemeData temaWarung() {
       errorMaxLines: 3,
       helperMaxLines: 2,
     ),
+    // Tanpa ini kartu bawaan Material 3 berwarna kemerahan
+    cardTheme: const CardThemeData(color: Colors.white, elevation: 2),
     popupMenuTheme: const PopupMenuThemeData(
       color: Colors.white,
       surfaceTintColor: Colors.transparent,

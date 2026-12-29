@@ -23,6 +23,10 @@ void main() {
     }
   });
 
+  test('Kartu berlatar putih', () {
+    expect(temaWarung().cardTheme.color, Colors.white);
+  });
+
   testWidgets('Tombol setinggi minimal 48 dan terkunci saat sibuk', (tester) async {
     var ditekan = 0;
     Widget halaman(bool sibuk) => MaterialApp(

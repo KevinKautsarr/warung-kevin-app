@@ -15,7 +15,10 @@ void main() {
     await bukaPembayaran(tester);
     expect(tombolAktif(tester), isFalse);
 
+    expect(find.text('Pilih tujuan pengiriman dulu'), findsOneWidget);
+
     await pilihTujuan(tester);
+    expect(find.text('Pilih kurir dulu'), findsOneWidget);
     expect(permintaan('ongkir.php').single.bodyFields, {'tujuan': '7', 'berat': '1000'});
     await ketuk(tester, find.text('JNE REG'));
     expect(find.text('Rp. 59.000'), findsOneWidget);

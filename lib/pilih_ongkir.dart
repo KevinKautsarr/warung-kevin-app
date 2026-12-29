@@ -8,7 +8,7 @@ import 'server.dart';
 // Form pengiriman: mencari tujuan lalu memilih layanan kurir
 class PilihOngkir extends StatefulWidget {
   final int berat;
-  // Dipanggil dengan null saat pilihan sebelumnya tidak berlaku lagi
+  // Bernilai null untuk yang belum dipilih atau tidak berlaku lagi
   final void Function(Tujuan? tujuan, Ongkir? ongkir) onDipilih;
 
   const PilihOngkir({super.key, required this.berat, required this.onDipilih});
@@ -55,7 +55,7 @@ class _PilihOngkirState extends State<PilihOngkir> {
       _pesan = null;
       _memuat = true;
     });
-    widget.onDipilih(null, null);
+    widget.onDipilih(tujuan, null);
     List<Ongkir> hasil = [];
     String? pesan;
     try {
