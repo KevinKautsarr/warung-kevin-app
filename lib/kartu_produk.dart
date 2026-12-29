@@ -89,6 +89,8 @@ class KartuProduk extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      // Gambar, nama, dan tombol dibacakan sendiri-sendiri oleh pembaca layar
+      semanticContainer: false,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

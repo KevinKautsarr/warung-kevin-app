@@ -306,12 +306,10 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Flexible(
-                    child: TombolUtama(
-                      teks: 'Bayar',
-                      ikon: Icons.arrow_forward,
-                      onTekan: adaPesanan ? _bukaPembayaran : null,
-                    ),
+                  TombolUtama(
+                    teks: 'Bayar',
+                    ikon: Icons.arrow_forward,
+                    onTekan: adaPesanan ? _bukaPembayaran : null,
                   ),
                 ],
               ),

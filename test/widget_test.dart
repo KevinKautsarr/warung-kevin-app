@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warung_kevin/dashboard_page.dart';
 import 'package:warung_kevin/detail_page.dart';
 import 'package:warung_kevin/gambar_produk.dart';
+import 'package:warung_kevin/kartu_produk.dart';
 import 'package:warung_kevin/main.dart';
 import 'package:warung_kevin/payment_page.dart';
 import 'package:warung_kevin/produk_api.dart';
@@ -82,6 +83,17 @@ void main() {
     await tester.tap(kurang);
     await tester.pumpAndSettle();
     expect(bayarAktif(tester), isFalse);
+  });
+
+  testWidgets('Pembaca layar: tombol detail tidak menutupi gambar, Bayar rata kanan', (tester) async {
+    final semantik = tester.ensureSemantics();
+    await bukaDashboard(tester);
+    final detail = tester.getSemantics(find.text('Nila Bakar Kecap'));
+    expect(detail.rect.height, lessThan(tester.getSize(find.byType(KartuProduk).first).height / 2));
+    final layar = tester.getSize(find.byType(DashboardPage)).width;
+    final batas = layar > 480 ? (layar + 480) / 2 : layar;
+    expect(tester.getRect(find.widgetWithText(ElevatedButton, 'Bayar')).right, closeTo(batas - 12, 1));
+    semantik.dispose();
   });
 
   testWidgets('Tanpa pesanan tombol Bayar tidak aktif, dengan pesanan membuka pembayaran',
