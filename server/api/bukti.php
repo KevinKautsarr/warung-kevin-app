@@ -1,12 +1,15 @@
 <?php
-require 'rajaongkir.php';
+require 'umum.php';
 require '../koneksi.php';
 require '../gambar.php';
+require '../akun.php';
+wajibPost();
+$akun = wajibToken($connection);
 
 // Menerima foto bukti transfer dari pembeli
-$orderId = $_POST['order_id'] ?? '';
-$stmt = $connection->prepare("SELECT status, bukti FROM jual WHERE order_id = ? AND metode = 'transfer'");
-$stmt->bind_param("s", $orderId);
+$orderId = isian('order_id');
+$stmt = $connection->prepare("SELECT status, bukti FROM jual WHERE order_id = ? AND id_konsumen = ? AND metode = 'transfer'");
+$stmt->bind_param("si", $orderId, $akun['id_konsumen']);
 $stmt->execute();
 $jual = $stmt->get_result()->fetch_assoc();
 if (!$jual) {

@@ -75,6 +75,46 @@ function ujiAkun()
     cek('percobaan keenam dikunci', panggil('POST', 'masuk.php', ['user_id' => $u . '2', 'password' => 'baru12345'])[0] === 429);
 }
 
+function ujiPesanan()
+{
+    global $connection;
+    $a = akunUji()[1][1]['token'];
+    $b = akunUji()[1][1]['token'];
+    $kunci = fn() => bin2hex(random_bytes(16));
+    $o = panggil('POST', 'ongkir.php', ['tujuan' => 65042, 'berat' => 1000])[1][0];
+    $pesanan = ['items' => '{"B-0001":2}', 'id_tujuan' => 65042, 'tujuan' => 'PENDRIKAN KIDUL',
+        'kurir' => "{$o['kurir']} {$o['layanan']}", 'metode' => 'transfer', 'kunci' => $kunci()];
+
+    [$s1, $p1] = panggil('POST', 'pesan.php', $pesanan, $a);
+    [$s2, $p2] = panggil('POST', 'pesan.php', $pesanan, $a);
+    $id = $p1['order_id'] ?? '';
+    cek('pesanan transfer dibuat', $s1 === 200 && $p1['total'] === 50000 + $o['biaya'] && $p1['status'] === 'menunggu');
+    cek('kunci sama hanya membuat satu pesanan', $s2 === 200 && $id === $p2['order_id'] && $p1 === $p2);
+    cek('kunci milik orang lain ditolak', panggil('POST', 'pesan.php', $pesanan, $b)[0] === 409);
+    cek('pesanan tanpa kunci ditolak', panggil('POST', 'pesan.php', ['kunci' => ''] + $pesanan, $a)[0] === 400);
+
+    $tunai = ['metode' => 'tunai', 'kunci' => $kunci()] + $pesanan;
+    cek('uang tunai kurang ditolak', panggil('POST', 'pesan.php', ['dibayar' => 1000] + $tunai, $a)[0] === 400);
+    [$s, $t] = panggil('POST', 'pesan.php', ['dibayar' => 100000] + $tunai, $a);
+    cek('kembalian tunai dihitung server', $s === 200 && $t['kembali'] === 100000 - $t['total'] && $t['status'] === 'menunggu');
+
+    [$s, $m] = panggil('POST', 'pesan.php', ['metode' => 'midtrans', 'kunci' => $kunci()] + $pesanan, $a);
+    cek('link Midtrans dibuat', $s === 200 && str_starts_with($m['link'], 'https://app.sandbox.midtrans.com/'));
+
+    [$s, $r] = panggil('GET', 'riwayat.php', [], $a);
+    cek('riwayat berisi semua pesanan sendiri', $s === 200 && count($r) === 3);
+    $isi = array_column($r, null, 'order_id')[$id] ?? [];
+    cek('rincian riwayat lengkap', ($isi['items'] ?? null) === [['kode' => 'B-0001', 'nama' => 'Nila Bakar Kecap', 'harga' => 25000, 'jumlah' => 2]]
+        && str_ends_with($isi['waktu'], '+07:00') && abs(strtotime($isi['waktu']) - time()) < 120);
+    cek('riwayat akun lain kosong', panggil('GET', 'riwayat.php', [], $b) === [200, []]);
+    cek('status pesanan sendiri terbaca', panggil('GET', "status.php?order_id=$id", [], $a) === [200, ['status' => 'menunggu']]);
+    cek('status akun lain ditolak', panggil('GET', "status.php?order_id=$id", [], $b)[0] === 404);
+    cek('bukti untuk pesanan orang lain ditolak', panggil('POST', 'bukti.php', ['order_id' => $id], $b)[0] === 404);
+    cek('bukti tanpa file ditolak', panggil('POST', 'bukti.php', ['order_id' => $id], $a)[0] === 400);
+    $nama = $connection->query("SELECT pembeli FROM jual WHERE order_id = '$id'")->fetch_row()[0];
+    cek('nama pembeli diambil dari akun', $nama === "O'Neil");
+}
+
 // Menghapus semua akun berawalan uji_ beserta datanya
 function hapusDataUji($c)
 {
@@ -92,12 +132,15 @@ cek('.env tidak bisa dibuka', panggil('GET', '../.env')[0] === 403);
 cek('folder bukti tidak bisa dibuka', panggil('GET', '../bukti/')[0] === 403);
 
 cek('profil tanpa token ditolak', panggil('GET', 'profil.php')[0] === 401);
+cek('pesan tanpa token ditolak', panggil('POST', 'pesan.php')[0] === 401);
+cek('riwayat tanpa token ditolak', panggil('GET', 'riwayat.php')[0] === 401);
 cek('token palsu ditolak', panggil('GET', 'profil.php', [], str_repeat('a', 64))[0] === 401);
 
 if ($lokal) {
     require __DIR__ . '/../server/koneksi.php';
     try {
         ujiAkun();
+        ujiPesanan();
     } finally {
         hapusDataUji($connection);
     }

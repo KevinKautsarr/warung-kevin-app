@@ -16,11 +16,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['pesan'] = 'Status dari Midtrans: ' . cekMidtrans($connection, $jual);
         }
     } elseif (in_array($aksi, ['lunas', 'ditolak'], true)) {
-        // Hanya pesanan transfer yang buktinya sudah dikirim yang bisa diputuskan
-        $stmt = $connection->prepare("UPDATE jual SET status = ? WHERE order_id = ? AND status = 'dicek'");
-        $stmt->bind_param("ss", $aksi, $orderId);
+        // Yang bisa diputuskan: transfer yang buktinya sudah dikirim, dan pesanan tunai.
+        // Pesanan tunai yang ditolak langsung batal karena tidak ada bukti untuk dikirim ulang
+        $stmt = $connection->prepare(
+            "UPDATE jual SET status = IF(metode = 'tunai' AND ? = 'ditolak', 'gagal', ?)
+             WHERE order_id = ? AND (status = 'dicek' OR (metode = 'tunai' AND status = 'menunggu'))");
+        $stmt->bind_param("sss", $aksi, $aksi, $orderId);
         $stmt->execute();
-        $_SESSION['pesan'] = $aksi === 'lunas' ? 'Pembayaran diterima' : 'Bukti bayar ditolak';
+        if ($stmt->affected_rows) {
+            $_SESSION['pesan'] = $aksi === 'lunas' ? 'Pembayaran diterima' : 'Pembayaran ditolak';
+        }
     }
     header('Location: pesanan.php');
     exit;
@@ -45,7 +50,9 @@ kepala('Pesanan');
         <td><?= e($p['pembeli']) ?></td>
         <td class="panjang"><?= e($p['isi']) ?><br><small><?= e("{$p['kurir']} ke {$p['tujuan']}") ?></small></td>
         <td class="angka"><?= rupiah($p['total']) ?></td>
-        <td><?= e(ucfirst($p['metode'])) ?></td>
+        <td><?= e(ucfirst($p['metode'])) ?>
+            <?php if ($p['metode'] === 'tunai'): ?><br><small>Bayar <?= rupiah($p['dibayar']) ?><br>Kembali <?= rupiah($p['kembali']) ?></small><?php endif ?>
+        </td>
         <td><span class="status <?= e($p['status']) ?>"><?= e(ucfirst($p['status'])) ?></span></td>
         <td class="aksi">
             <?php if ($p['bukti']): ?>
@@ -54,7 +61,7 @@ kepala('Pesanan');
             <form method="post">
                 <?= inputToken() ?>
                 <input type="hidden" name="order_id" value="<?= e($p['order_id']) ?>">
-                <?php if ($p['status'] === 'dicek'): ?>
+                <?php if ($p['status'] === 'dicek' || ($p['metode'] === 'tunai' && $p['status'] === 'menunggu')): ?>
                 <button class="tombol" name="aksi" value="lunas">Terima</button>
                 <button class="tombol merah" name="aksi" value="ditolak">Tolak</button>
                 <?php elseif ($p['metode'] === 'midtrans' && $p['status'] === 'menunggu'): ?>
