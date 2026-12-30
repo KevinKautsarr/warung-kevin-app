@@ -45,7 +45,7 @@ kepala('Pesanan');
     <a href="pesanan.php?perlu=1" <?= $perlu ? 'aria-current="page"' : '' ?>>Perlu Dicek</a>
 </nav>
 <div class="kartu gulir">
-<table class="susun">
+<table class="susun pesanan">
     <tr>
         <th>Waktu</th><th>Pembeli</th><th>Pesanan</th>
         <th class="angka">Total</th><th>Metode</th><th>Status</th><th>Aksi</th>

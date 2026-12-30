@@ -1,7 +1,7 @@
 # Membuat kunci tanda tangan APK. Password diketik sendiri dan tidak tampil di layar.
 # Kunci disimpan di luar folder projek, key.properties sudah diabaikan oleh Git
 param(
-    [string]$Folder = "$env:USERPROFILE\Developer\kunci_warung_kevin",
+    [string]$Folder = "$env:USERPROFILE\Developer\UAS-Warung-Kevin\kunci_warung_kevin",
     [string]$Properti = "$PSScriptRoot\..\android\key.properties"
 )
 $ErrorActionPreference = 'Stop'
